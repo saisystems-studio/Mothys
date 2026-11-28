@@ -1647,8 +1647,70 @@ const load = () => Promise.all([getProducts(), getUnits(), getStock()])
 
 const QTY_RE = /^\d+(\.\d{1,3})?$/ // up to 3 decimals, any unit
 
-// One stock line = one product in one unit. Units are never converted.
+// One stock total = one product in one unit. Units are never converted.
 const rowKey = (productId, unitId) => `${productId}:${unitId}`
+
+const round3 = (n) => Math.round(Number(n) * 1000) / 1000
+
+const ENTRY_KEY = 'entry-added-list' // saved by the Entry page
+const USED_KEY = 'billing-entry-used' // quantity already billed from each entry
+
+const readSaved = (key, fallback) => {
+  try {
+    const value = JSON.parse(sessionStorage.getItem(key))
+    return value ?? fallback
+  } catch {
+    return fallback
+  }
+}
+
+// Same grouping as the Entry page: one "Add to List" click = one row.
+const groupKeyOf = (r) => r.batchId ?? `${r.productId}|${String(r.at ?? '').slice(0, 16)}`
+const entryIdOf = (r) => r.id ?? `${groupKeyOf(r)}|${r.unitId ?? r.unit}`
+
+// Split each stock total into one line per entry.
+// The server total is the limit. Stock with no entry in the list gets its own row.
+const splitByEntry = (totals, added, used) => {
+  const lines = []
+  const earlier = []
+
+  totals.forEach((t) => {
+    const own = added
+      .filter(
+        (r) =>
+          r.productId === t.productId &&
+          (r.unitId != null ? Number(r.unitId) === Number(t.unitId) : r.unit === t.unit),
+      )
+      .sort((a, b) => String(b.at).localeCompare(String(a.at))) // latest first
+
+    let left = t.available
+    const byGroup = new Map()
+
+    own.forEach((r) => {
+      const open = round3(Math.max(0, Number(r.quantity) - (used[entryIdOf(r)] ?? 0)))
+      const take = Math.min(open, left)
+      if (take <= 0) return
+      left = round3(left - take)
+
+      const groupKey = groupKeyOf(r)
+      let line = byGroup.get(groupKey)
+      if (!line) {
+        line = { ...t, key: `${groupKey}:${t.unitId}`, groupKey, at: r.at, available: 0, parts: [] }
+        byGroup.set(groupKey, line)
+      }
+      line.available = round3(line.available + take)
+      line.parts.push({ id: entryIdOf(r), quantity: take })
+    })
+
+    lines.push(...byGroup.values())
+    if (left > 0) {
+      earlier.push({ ...t, groupKey: `earlier:${t.productId}`, available: left, parts: [] })
+    }
+  })
+
+  lines.sort((a, b) => String(b.at).localeCompare(String(a.at)))
+  return [...lines, ...earlier]
+}
 
 /* ------------------------------------------------------------------ */
 /* Popup shown right after "Submit Billing" succeeds.                  */
@@ -1768,9 +1830,10 @@ function VoucherCreatedModal({ bill, paper, onClose }) {
 
 /*
  * BILLING page.
- *  - The list is the stock balance (same numbers as the Stock page).
- *  - Same product = one table row. Its units are shown in "Available" separated by " / ",
- *    and every unit has its own Bill Quantity box (side by side).
+ *  - Every entry from the Entry page is its own table row, even for the same product.
+ *    KGS and PCS added in the same click share a row, separated by " / ".
+ *  - Stock with no entry in this tab's list is shown in a separate row per product.
+ *  - The totals still match the Stock page.
  *  - Tick the product checkbox to unlock its Bill Quantity boxes (up to 3 decimals).
  *    Every box shows its value (full available stock).
  *    One-unit product: billed in full unless you edit the box.
@@ -1791,8 +1854,22 @@ export default function Billing() {
   const unitName = useMemo(() => Object.fromEntries(units.map((u) => [u.id, u.unit_name])), [units])
   const productById = useMemo(() => Object.fromEntries(products.map((p) => [p.id, p])), [products])
 
-  // Stock balance rows: one per product + unit that still has stock.
-  const rows = useMemo(
+  const [added] = useState(() => {
+    const list = readSaved(ENTRY_KEY, [])
+    return Array.isArray(list) ? list : []
+  })
+  const [used, setUsed] = useState(() => readSaved(USED_KEY, {}))
+
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(USED_KEY, JSON.stringify(used))
+    } catch {
+      /* storage unavailable */
+    }
+  }, [used])
+
+  // Stock balance: one total per product + unit that still has stock.
+  const totals = useMemo(
     () =>
       stock
         .filter((s) => Number(s.remaining_stock) > 0 && productById[s.product_id]?.is_active !== false)
@@ -1811,6 +1888,9 @@ export default function Billing() {
     [stock, productById, unitName],
   )
 
+  // One line per entry + unit.
+  const rows = useMemo(() => splitByEntry(totals, added, used), [totals, added, used])
+
   // Per-row edits: { [rowKey]: { quantity?, selected? } }
   const [edits, setEdits] = useState({})
   const patchEdit = (key, patch) =>
@@ -1827,15 +1907,15 @@ export default function Billing() {
     }
   })
 
-  // Same product (in different units) is shown as ONE table row.
+  // One table row per entry (its KGS / PCS stay together).
   const groups = []
   const groupIndex = {}
   entries.forEach((en) => {
-    if (!(en.productId in groupIndex)) {
-      groupIndex[en.productId] = groups.length
-      groups.push({ productId: en.productId, name: en.name, lines: [] })
+    if (!(en.groupKey in groupIndex)) {
+      groupIndex[en.groupKey] = groups.length
+      groups.push({ key: en.groupKey, name: en.name, lines: [] })
     }
-    groups[groupIndex[en.productId]].lines.push(en)
+    groups[groupIndex[en.groupKey]].lines.push(en)
   })
 
   const [submitting, setSubmitting] = useState(false)
@@ -1921,16 +2001,33 @@ const toggleGroup = (group, checked) =>
       unit: e.unit,
     }))
 
+    // The server gets one item per product + unit (same as before).
+    const payload = new Map()
+    selected.forEach((e) => {
+      const k = rowKey(e.productId, e.unitId)
+      const item = payload.get(k) ?? { product_id: e.productId, unit_id: e.unitId, quantity: 0 }
+      item.quantity = round3(item.quantity + Number(e.quantity))
+      payload.set(k, item)
+    })
+
     setSubmitting(true)
     setBillError('')
     try {
-      const voucher = await createBilling(
-        selected.map((e) => ({
-          product_id: e.productId,
-          unit_id: e.unitId,
-          quantity: Number(e.quantity),
-        })),
-      )
+      const voucher = await createBilling([...payload.values()])
+      // Take the billed quantity out of exactly the ticked rows.
+      setUsed((prev) => {
+        const next = { ...prev }
+        selected.forEach((e) => {
+          let remaining = Number(e.quantity)
+          e.parts.forEach((p) => {
+            const take = Math.min(p.quantity, remaining)
+            if (take <= 0) return
+            next[p.id] = round3((next[p.id] ?? 0) + take)
+            remaining = round3(remaining - take)
+          })
+        })
+        return next
+      })
       const label = formatVoucher(voucher.voucher_number)
       const bill = {
         voucherNumber: voucher.voucher_number,
@@ -2328,7 +2425,7 @@ const toggleGroup = (group, checked) =>
                   const groupSelected = group.lines.every((l) => l.selected)
                   const groupAny = group.lines.some((l) => l.selected)
                   return (
-                    <tr key={group.productId} className={groupAny ? 'row-selected' : ''}>
+                    <tr key={group.key} className={groupAny ? 'row-selected' : ''}>
                       <td>{i + 1}</td>
                       <td style={{ overflowWrap: 'anywhere', minWidth: 140 }}>{group.name}</td>
                       <td style={{ whiteSpace: 'nowrap' }}>
@@ -2341,7 +2438,7 @@ const toggleGroup = (group, checked) =>
                           type="checkbox"
                           checked={groupSelected}
                           onChange={(e) => toggleGroup(group, e.target.checked)}
-                          aria-label="Select this product"
+                          aria-label="Select this entry"
                         />
                       </td>
                       <td style={{ whiteSpace: 'nowrap' }}>
