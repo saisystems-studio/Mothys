@@ -9,17 +9,8 @@ load_dotenv()
 
 DB_SERVER = os.getenv("DB_SERVER")
 DB_NAME = os.getenv("DB_NAME")
-DB_DRIVER = os.getenv(
-    "DB_DRIVER", "ODBC Driver 18 for SQL Server"
-)
-
-DB_USERNAME = os.getenv("DB_USERNAME")
-DB_PASSWORD = os.getenv("DB_PASSWORD")
-
-DB_TRUSTED_CONNECTION = os.getenv(
-    "DB_TRUSTED_CONNECTION", "no"
-)
-
+DB_DRIVER = os.getenv("DB_DRIVER")
+DB_TRUSTED_CONNECTION = os.getenv("DB_TRUSTED_CONNECTION", "yes")
 DB_TRUST_SERVER_CERTIFICATE = os.getenv(
     "DB_TRUST_SERVER_CERTIFICATE", "yes"
 )
@@ -29,9 +20,6 @@ connection_string = (
     f"SERVER={DB_SERVER};"
     f"DATABASE={DB_NAME};"
     f"Trusted_Connection={DB_TRUSTED_CONNECTION};"
-    f"UID={{{DB_USERNAME}}};"
-    f"PWD={{{DB_PASSWORD}}};"
-    "Encrypt=yes;"
     f"TrustServerCertificate={DB_TRUST_SERVER_CERTIFICATE};"
 )
 

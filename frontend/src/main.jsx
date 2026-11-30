@@ -6,7 +6,8 @@ import './App.css'
 import App from './App.jsx'
 import AuthProvider from './hooks/AuthProvider.jsx'
 import ToastProvider from './hooks/ToastProvider.jsx'
-
+import { registerSW } from 'virtual:pwa-register'
+registerSW({ immediate: true })
 createRoot(document.getElementById('root')).render(
   <StrictMode>
     <BrowserRouter>

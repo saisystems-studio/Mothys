@@ -4388,7 +4388,7 @@ import { createStockEntry, createStockAdjustment } from '../services/stockServic
 import { getErrorMessage } from '../services/api'
 import { formatDate, formatQtyWithUnit, formatTime } from '../utils/format'
 import PdfActionsModal from '../components/PdfActionsModal'
-import { buildVoucherPdf } from '../utils/voucherPdf'
+import { buildEntryListPdf } from '../utils/voucherPdf'
 import { downloadCsv, todayStamp } from '../utils/pdfActions'
 
 const load = () => Promise.all([getProducts(), getUnits()])
@@ -4885,22 +4885,20 @@ export default function Entry() {
   }
 
   // Called once when the print popup opens (Print / Download / Share live in PdfActionsModal).
-  // Same packing slip as Billing: one item per row and unit, with a numeric quantity.
+  // One item per row; the quantity is the combined text, e.g. "45 BUNDLE / 25 KGS / 23 PCS".
   // If every row has the same date, the PDF uses it; otherwise it uses today.
   const buildPdf = () => {
     const days = new Set(groups.map((g) => toDateInput(new Date(g.latestAt))))
     const pdfDate = days.size === 1 ? new Date(groups[0].latestAt) : new Date()
 
-    // The list shows the latest first; the slip prints in the order the entries were added.
-    return buildVoucherPdf({
+    return buildEntryListPdf({
       date: pdfDate,
-      items: [...groups].reverse().flatMap((g) =>
-        g.items.map((u) => ({
-          name: rowName(g),
-          quantity: u.quantity,
-          unit: u.unit,
-        })),
-      ),
+      items: groups.map((g) => ({
+        name: rowName(g),
+        quantity: groupQtyText(g),
+        unit: '',
+        at: g.latestAt,
+      })),
     })
   }
 

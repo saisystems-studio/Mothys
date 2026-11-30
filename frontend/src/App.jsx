@@ -13,7 +13,7 @@ import Billing from './pages/Billing'
 import Stock from './pages/Stock'
 import Reports from './pages/Reports'
 import Settings from './pages/Settings'
-
+import OfflineBanner from './components/OfflineBanner'
 function PublicOnly({ children }) {
   const { isAuthenticated, loading } = useAuth()
 
@@ -26,6 +26,8 @@ function PublicOnly({ children }) {
 
 export default function App() {
   return (
+    <>
+   <OfflineBanner />
     <Routes>
       <Route
         path="/login"
@@ -84,5 +86,6 @@ export default function App() {
         element={<Navigate to="/dashboard" replace />}
       />
     </Routes>
+     </>
   )
 }
