@@ -2650,18 +2650,6 @@ import { getCompanyProfile, getCachedCompanyProfile } from '../services/companyS
 
 const PAPER_KEY = 'mothys_paper_size'
 
-// White and grey only.
-const COLORS = {
-  background: [255, 255, 255],
-  primary: [60, 60, 60],
-  dark: [40, 40, 40],
-  text: [70, 70, 70],
-  border: [190, 190, 190],
-  header: [230, 230, 230],
-  alternate: [246, 246, 246],
-  white: [255, 255, 255],
-}
-
 export const PAPER_SIZES = {
   a4: { label: 'A4', w: 210, h: 297 },
   a5: { label: 'A5', w: 148, h: 210 },
@@ -2757,126 +2745,354 @@ async function prepareImage(dataUrl) {
   return result
 }
 
-// --------------------------------------------------
-// PAGE BACKGROUND (no watermark)
-// --------------------------------------------------
+// Loads company details (from the backend) + images once per PDF.
+async function loadBranding() {
+  let profile
+  try {
+    profile = await getCompanyProfile()
+  } catch {
+    // Network problem: reuse the last loaded copy if there is one.
+    profile = getCachedCompanyProfile()
+    if (!profile.name) {
+      throw new Error('Could not load the company details. Check your connection and try again.')
+    }
+  }
 
-function drawPageBase(doc, layout) {
-  doc.setFillColor(...COLORS.background)
-  doc.rect(0, 0, layout.W, layout.H, 'F')
+  const [logo, signature] = await Promise.all([
+    prepareImage(profile.logo),
+    prepareImage(profile.signature),
+  ])
+
+  return { profile, logo, signature }
 }
 
 // --------------------------------------------------
-// HEADING: company logo (optional), name, address, email, phone
+// PACKING SLIP LAYOUT (same look as the client's sample bill)
+// Sizes are in mm for A4 and scale down for A5.
 // --------------------------------------------------
 
-function drawVoucherHeading(doc, layout, leftText, rightText) {
-  const { W, margin, s, fscale, contentW, logo, profile } = layout
+const BLACK = [0, 0, 0]
+const SHADE = [239, 239, 239]
+const EMPTY_CELL = '-'
 
-  const logoBox = 20 * s
-  const logoGap = 4 * s
+async function createDocument(paperKey) {
+  const { jsPDF } = await import('jspdf')
 
-  // Keep the centred text clear of the logo space on both sides.
-  const textW = logo ? contentW - 2 * (logoBox + logoGap) : contentW
+  const doc = new jsPDF({
+    unit: 'mm',
+    format: paperKey,
+    orientation: 'portrait',
+    compress: true,
+  })
 
-  let y = margin + 12 * s
-  const topY = y
+  const { w: W, h: H } = PAPER_SIZES[paperKey]
+  const s = W / 210
+  const fscale = 0.8 + 0.2 * s
+  const margin = 6.2 * s
 
-  // ---- Prepare company name lines ----
-  doc.setFont('helvetica', 'bold')
-  doc.setFontSize(22 * fscale)
-
-  const nameLines = doc.splitTextToSize(profile.name.toUpperCase() || 'COMPANY', textW)
-  const nameWidth = Math.max(...nameLines.map((line) => doc.getTextWidth(line)))
-
-  // ---- Prepare address / contact lines ----
-  doc.setFont('helvetica', 'normal')
-  doc.setFontSize(8.5 * fscale)
-
-  const details = []
-
-  if (profile.address) {
-    details.push(...doc.splitTextToSize(profile.address.replace(/\s*\n\s*/g, ', '), textW))
+  return {
+    doc,
+    layout: {
+      W,
+      H,
+      s,
+      fscale,
+      margin,
+      contentW: W - margin * 2,
+      bodyPt: 10 * fscale,
+      lineH: 4.3 * fscale,
+      rowH: 5.65 * fscale,
+      pad: 1.1 * s,
+      pageTop: 9 * s,
+      pageBottom: H - 9 * s,
+    },
   }
+}
 
-  const contact = [
-    profile.email && `Email: ${profile.email}`,
-    profile.phone && `Phone: ${profile.phone}`,
-  ]
-    .filter(Boolean)
-    .join('   |   ')
+function setText(doc, layout, bold = false) {
+  doc.setFont('helvetica', bold ? 'bold' : 'normal')
+  doc.setFontSize(layout.bodyPt)
+  doc.setTextColor(...BLACK)
+}
 
-  if (contact) details.push(...doc.splitTextToSize(contact, textW))
+// Company name + title in the centre, address on the left, details on the right.
+// meta: [[label, value], ...]   Returns the y where the table starts.
+function drawSlipHeading(doc, layout, title, meta) {
+  const { W, s, fscale, margin, lineH, logo, profile } = layout
 
-  const detailsWidth = details.length
-    ? Math.max(...details.map((line) => doc.getTextWidth(line)))
-    : 0
+  setText(doc, layout, true)
 
-  const blockWidth = Math.max(nameWidth, detailsWidth)
+  const company = (profile.name || 'COMPANY').toUpperCase()
+  const nameLines = doc.splitTextToSize(company, W * 0.6)
 
-  // ---- Logo: placed just LEFT of the centred name block ----
+  let y = 12.5 * s
+
+  nameLines.forEach((line, i) => {
+    doc.text(line, W / 2, y + i * lineH, { align: 'center' })
+  })
+
+  // Company logo (only when uploaded), just left of the company name.
   if (logo) {
-    const scale = Math.min(logoBox / logo.w, logoBox / logo.h)
+    const box = 14 * s
+    const scale = Math.min(box / logo.w, box / logo.h)
     const logoW = logo.w * scale
     const logoH = logo.h * scale
-
-    const logoX = Math.max(margin, W / 2 - blockWidth / 2 - logoGap - logoW)
-    const logoY = topY - 9 * s + (logoBox - logoH) / 2
+    const nameWidth = Math.max(...nameLines.map((line) => doc.getTextWidth(line)))
+    const logoX = Math.max(margin, W / 2 - nameWidth / 2 - 4 * s - logoW)
 
     try {
-      doc.addImage(logo.dataUrl, logo.format, logoX, logoY, logoW, logoH)
+      doc.addImage(logo.dataUrl, logo.format, logoX, 6 * s + (box - logoH) / 2, logoW, logoH)
     } catch {
       // Skip unsupported logo format.
     }
   }
 
-  // ---- Company name ----
-  doc.setFont('helvetica', 'bold')
-  doc.setFontSize(22 * fscale)
-  doc.setTextColor(...COLORS.primary)
+  // Underlined title.
+  y += (nameLines.length - 1) * lineH + 6.2 * s
 
-  nameLines.forEach((line, i) => {
-    doc.text(line, W / 2, y + i * 9 * s, { align: 'center' })
+  doc.text(title, W / 2, y, { align: 'center' })
+
+  const titleW = doc.getTextWidth(title) + 4 * s
+
+  doc.setDrawColor(...BLACK)
+  doc.setLineWidth(0.25)
+  doc.line(W / 2 - titleW / 2, y + 1.1 * s, W / 2 + titleW / 2, y + 1.1 * s)
+
+  const top = y + 6.8 * s
+
+  // Left block: address, email, phone (each only if provided).
+  setText(doc, layout)
+
+  const details = [
+    ...String(profile.address || '').split('\n'),
+    profile.email && `Email: ${profile.email}`,
+    profile.phone && `Phone: ${profile.phone}`,
+  ]
+    .map((line) => String(line || '').trim())
+    .filter(Boolean)
+    .flatMap((line) => doc.splitTextToSize(line, W * 0.52))
+
+  details.forEach((line, i) => {
+    doc.text(line, margin + 0.5 * s, top + i * lineH * fscale)
   })
 
-  y += (nameLines.length - 1) * 9 * s + 6 * s
+  // Right block: "Label  : value".
+  const labelX = W * 0.595
+  const colonX = labelX + 23 * fscale
 
-  // ---- Address, email and contact number ----
-  doc.setFont('helvetica', 'normal')
-  doc.setFontSize(8.5 * fscale)
-  doc.setTextColor(...COLORS.dark)
+  meta.forEach(([label, value], i) => {
+    const rowY = top + i * 6.3 * s
 
-  details.forEach((line) => {
-    doc.text(line, W / 2, y, { align: 'center' })
-    y += 4.2 * s
+    setText(doc, layout)
+    doc.text(label, labelX, rowY)
+    doc.text(':', colonX, rowY)
+
+    setText(doc, layout, true)
+    doc.text(String(value), colonX + 2.8 * s, rowY)
   })
 
-  y = Math.max(y + 1 * s, margin + 24 * s)
+  const leftBottom = top + Math.max(0, details.length - 1) * lineH * fscale
+  const rightBottom = top + Math.max(0, meta.length - 1) * 6.3 * s
 
-  // Heading divider.
-  doc.setDrawColor(...COLORS.primary)
-  doc.setLineWidth(0.65)
-  doc.line(margin, y, W - margin, y)
+  return Math.max(leftBottom, rightBottom) + 3 * s
+}
 
-  y += 9 * s
+// Columns: Sl.No | Roll/Bundle (only if the data has it) | Particulars | one per unit
+function buildColumns(layout, units, hasBundle) {
+  const { margin, contentW } = layout
 
-  // Voucher information box.
-  const infoH = 13 * s
+  const unitW = Math.min(0.136, 0.5 / units.length)
+  const slW = layout.W < 200 ? 0.082 : 0.0625
+  const bundleW = hasBundle ? 0.136 : 0
+  const nameW = 1 - slW - bundleW - unitW * units.length
 
-  doc.setFillColor(...COLORS.white)
-  doc.setDrawColor(...COLORS.border)
-  doc.setLineWidth(0.3)
+  const defs = [
+    { title: 'Sl.No', align: 'center', width: slW },
+    ...(hasBundle ? [{ title: 'Roll/Bundle', align: 'left', width: bundleW }] : []),
+    { title: 'Particulars', align: 'left', width: nameW, isName: true },
+    ...units.map((u) => ({ title: u ? `Qty ${u}` : 'Qty', align: 'right', width: unitW })),
+  ]
 
-  doc.roundedRect(margin, y, contentW, infoH, 1.5 * s, 1.5 * s, 'FD')
+  let x = margin
 
-  doc.setFont('helvetica', 'bold')
-  doc.setFontSize(10.5 * fscale)
-  doc.setTextColor(...COLORS.dark)
+  return defs.map((d) => {
+    const col = { ...d, x, w: contentW * d.width }
+    x += col.w
+    return col
+  })
+}
 
-  doc.text(leftText, margin + 4 * s, y + 8 * s)
-  doc.text(rightText, W - margin - 4 * s, y + 8 * s, { align: 'right' })
+// Groups the entries product by product. Every entry keeps its own row.
+// A quantity joins the row just above it (same product) only when it is another
+// unit of that same entry, e.g. "25 KGS / 23 PCS". Items must arrive entry by entry.
+// If items carry an entryId, only quantities with the same id share a row.
+function groupItems(items) {
+  const units = [] // unit columns, in the order they first appear
+  const products = new Map()
 
-  return y + infoH + 7 * s
+  items.forEach((item) => {
+    const unit = item.unit || ''
+    const name = String(item.name ?? '')
+    const bundle = String(item.rollNo ?? item.bundleNo ?? item.rollBundle ?? '')
+
+    if (!units.includes(unit)) units.push(unit)
+
+    if (!products.has(name)) products.set(name, { name, rows: [] })
+
+    const group = products.get(name)
+
+    const entryId = item.entryId ?? null
+
+    // Only the latest row can take another unit, never an earlier one.
+    let row = group.rows[group.rows.length - 1]
+
+    const sameEntry =
+      row && row.entryId === entryId && row.bundle === bundle && row.qty[unit] == null
+
+    if (!sameEntry) {
+      row = { entryId, bundle, qty: {} }
+      group.rows.push(row)
+    }
+
+    row.qty[unit] = Number(item.quantity || 0)
+  })
+
+  return { units, groups: [...products.values()] }
+}
+
+function sumByUnit(rows, units) {
+  return units.map((u) => {
+    const used = rows.filter((r) => r.qty[u] != null)
+
+    if (!used.length) return EMPTY_CELL
+
+    return formatQty(round3(used.reduce((acc, r) => acc + r.qty[u], 0)))
+  })
+}
+
+// Draws the whole table, with a total after each product and a Grand Total.
+// Returns the y where the table ends (on the last page).
+function drawTable(doc, layout, items, top, { productTotals }) {
+  const { margin, contentW, lineH, rowH, pad, pageTop, pageBottom, s } = layout
+
+  const { units, groups } = groupItems(items)
+  const hasBundle = groups.some((g) => g.rows.some((r) => r.bundle))
+  const cols = buildColumns(layout, units, hasBundle)
+  const nameIndex = cols.findIndex((c) => c.isName)
+
+  let y = top
+  let frameTop = top
+  let shadeIndex = 0
+
+  // Outer box and vertical column lines of the current page.
+  const closeFrame = (bottom) => {
+    doc.setDrawColor(...BLACK)
+    doc.setLineWidth(0.2)
+    doc.rect(margin, frameTop, contentW, bottom - frameTop, 'S')
+    cols.slice(1).forEach((c) => doc.line(c.x, frameTop, c.x, bottom))
+  }
+
+  const nextPage = () => {
+    closeFrame(pageBottom)
+    doc.addPage()
+    frameTop = pageTop
+    y = pageTop
+  }
+
+  // type: 'header' | 'item' | 'subtotal' | 'grand'
+  const drawRow = (cells, type) => {
+    const bold = type !== 'item'
+    const isTotal = type === 'subtotal' || type === 'grand'
+
+    setText(doc, layout, bold)
+
+    // Long text wraps; long column titles / numbers wrap inside their cell.
+    const lines = cells.map((text, i) =>
+      text ? doc.splitTextToSize(String(text), cols[i].w - pad * (isTotal ? 4 : 2)) : [],
+    )
+
+    const count = Math.max(1, ...lines.map((l) => l.length))
+    const height = rowH + (count - 1) * lineH
+
+    if (y + height > pageBottom) {
+      nextPage()
+      setText(doc, layout, bold)
+    }
+
+    if (type === 'item' || type === 'subtotal') {
+      if (shadeIndex % 2 === 0) {
+        doc.setFillColor(...SHADE)
+        doc.rect(margin, y + 0.5 * s, contentW, height - 0.5 * s, 'F')
+      }
+      shadeIndex += 1
+    }
+
+    const baseline = y + height / 2 - ((count - 1) * lineH) / 2 + 1.25 * layout.fscale
+
+    lines.forEach((cellLines, i) => {
+      const c = cols[i]
+      let align = c.align
+
+      if (type === 'header') align = 'center'
+      if (isTotal && i === nameIndex) align = 'right'
+
+      const inset = isTotal ? pad * 2.5 : pad
+      const tx =
+        align === 'center' ? c.x + c.w / 2 : align === 'right' ? c.x + c.w - inset : c.x + pad
+
+      cellLines.forEach((line, n) => {
+        doc.text(line, tx, baseline + n * lineH, { align })
+      })
+    })
+
+    y += height
+
+    doc.setDrawColor(...BLACK)
+    doc.setLineWidth(0.2)
+    doc.line(margin, y, margin + contentW, y)
+  }
+
+  const totalCells = (label, values) => [
+    ...cols.slice(0, nameIndex).map(() => ''),
+    label,
+    ...values,
+  ]
+
+  doc.setDrawColor(...BLACK)
+  doc.setLineWidth(0.2)
+  doc.line(margin, y, margin + contentW, y)
+
+  drawRow(cols.map((c) => c.title), 'header')
+
+  let serial = 0
+
+  groups.forEach((group) => {
+    group.rows.forEach((row) => {
+      serial += 1
+
+      drawRow(
+        [
+          String(serial),
+          ...(hasBundle ? [row.bundle] : []),
+          group.name,
+          ...units.map((u) =>
+            row.qty[u] != null ? formatQty(round3(row.qty[u])) : EMPTY_CELL,
+          ),
+        ],
+        'item',
+      )
+    })
+
+    if (productTotals) {
+      drawRow(totalCells(`${group.name} Total`, sumByUnit(group.rows, units)), 'subtotal')
+    }
+  })
+
+  drawRow(totalCells('Grand Total', sumByUnit(groups.flatMap((g) => g.rows), units)), 'grand')
+
+  closeFrame(y)
+
+  return y
 }
 
 // --------------------------------------------------
@@ -2931,223 +3147,8 @@ function drawSignature(doc, layout, top) {
 }
 
 // --------------------------------------------------
-// FOOTER
-// --------------------------------------------------
-
-function drawFooter(doc, layout, pageNumber, totalPages) {
-  const { W, H, margin, s, fscale, profile } = layout
-
-  doc.setDrawColor(...COLORS.border)
-  doc.setLineWidth(0.25)
-
-  doc.line(margin, H - margin - 5 * s, W - margin, H - margin - 5 * s)
-
-  doc.setFont('helvetica', 'normal')
-  doc.setFontSize(7.5 * fscale)
-  doc.setTextColor(...COLORS.dark)
-
-  doc.text(profile.name || 'Mothys Inventory Management', margin, H - margin)
-
-  doc.text(`Page ${pageNumber} of ${totalPages}`, W / 2, H - margin, { align: 'center' })
-}
-
-// Loads company details (from the backend) + images once per PDF.
-async function loadBranding() {
-  let profile
-  try {
-    profile = await getCompanyProfile()
-  } catch {
-    // Network problem: reuse the last loaded copy if there is one.
-    profile = getCachedCompanyProfile()
-    if (!profile.name) {
-      throw new Error('Could not load the company details. Check your connection and try again.')
-    }
-  }
-
-  const [logo, signature] = await Promise.all([
-    prepareImage(profile.logo),
-    prepareImage(profile.signature),
-  ])
-
-  return { profile, logo, signature }
-}
-
-// --------------------------------------------------
-// GRID TABLE HELPERS (shared by the voucher, entry list and stock list)
-// cols: [{ title, align, wrap, x, w }]
-// --------------------------------------------------
-
-function drawGridHeader(doc, layout, cols, top) {
-  const { margin, contentW, lineH, vpad, pad, bodyPt } = layout
-  const height = lineH + vpad * 2
-
-  doc.setFillColor(...COLORS.header)
-  doc.setDrawColor(...COLORS.border)
-  doc.setLineWidth(0.3)
-  doc.rect(margin, top, contentW, height, 'FD')
-
-  doc.setFont('helvetica', 'bold')
-  doc.setFontSize(bodyPt)
-  doc.setTextColor(...COLORS.primary)
-
-  const baseline = top + vpad + lineH * 0.72
-
-  cols.forEach((c, i) => {
-    if (c.align === 'right') {
-      doc.text(c.title, c.x + c.w - pad, baseline, { align: 'right' })
-    } else {
-      doc.text(c.title, c.x + pad, baseline)
-    }
-    if (i > 0) doc.line(c.x, top, c.x, top + height)
-  })
-
-  return top + height
-}
-
-function measureGridRow(doc, layout, cols, cells) {
-  const { lineH, vpad, pad, bodyPt } = layout
-
-  doc.setFont('helvetica', 'normal')
-  doc.setFontSize(bodyPt)
-
-  const lines = cells.map((text, i) =>
-    cols[i].wrap
-      ? doc.splitTextToSize(String(text), cols[i].w - pad * 2)
-      : [String(text)],
-  )
-
-  const count = Math.max(...lines.map((l) => l.length))
-
-  return { lines, height: Math.max(1, count) * lineH + vpad * 2 }
-}
-
-function drawGridRow(doc, layout, cols, cells, index, top) {
-  const { margin, contentW, lineH, vpad, pad, bodyPt } = layout
-  const { lines, height } = measureGridRow(doc, layout, cols, cells)
-
-  doc.setFillColor(...(index % 2 === 0 ? COLORS.white : COLORS.alternate))
-  doc.setDrawColor(...COLORS.border)
-  doc.setLineWidth(0.22)
-  doc.rect(margin, top, contentW, height, 'FD')
-
-  doc.setFont('helvetica', 'normal')
-  doc.setFontSize(bodyPt)
-  doc.setTextColor(...COLORS.text)
-
-  const baseline = top + vpad + lineH * 0.72
-
-  cols.forEach((c, i) => {
-    if (i > 0) doc.line(c.x, top, c.x, top + height)
-
-    if (c.align === 'right') {
-      doc.text(lines[i], c.x + c.w - pad, baseline, { align: 'right' })
-    } else {
-      doc.text(lines[i], c.x + pad, baseline)
-    }
-  })
-
-  return top + height
-}
-
-// Total row used by the entry list / stock list (one total value in the 3rd column).
-function drawGridTotal(doc, layout, cols, total, top) {
-  const { margin, contentW, lineH, vpad, pad, bodyPt } = layout
-  const height = lineH + vpad * 2
-
-  doc.setFillColor(...COLORS.header)
-  doc.setDrawColor(...COLORS.primary)
-  doc.setLineWidth(0.4)
-  doc.rect(margin, top, contentW, height, 'FD')
-
-  cols.forEach((c, i) => {
-    if (i > 0) doc.line(c.x, top, c.x, top + height)
-  })
-
-  doc.setFont('helvetica', 'bold')
-  doc.setFontSize(bodyPt)
-  doc.setTextColor(...COLORS.primary)
-
-  const baseline = top + vpad + lineH * 0.72
-
-  doc.text(total.label, cols[1].x + pad, baseline)
-  doc.text(total.value, cols[2].x + cols[2].w - pad, baseline, { align: 'right' })
-
-  return top + height
-}
-
-// Total row used by the voucher: "TOTAL" + a separate total under every unit column.
-function drawUnitTotals(doc, layout, cols, values, top) {
-  const { margin, contentW, lineH, vpad, pad, bodyPt } = layout
-  const height = lineH + vpad * 2
-
-  doc.setFillColor(...COLORS.header)
-  doc.setDrawColor(...COLORS.primary)
-  doc.setLineWidth(0.4)
-  doc.rect(margin, top, contentW, height, 'FD')
-
-  cols.forEach((c, i) => {
-    if (i > 0) doc.line(c.x, top, c.x, top + height)
-  })
-
-  doc.setFont('helvetica', 'bold')
-  doc.setFontSize(bodyPt)
-  doc.setTextColor(...COLORS.primary)
-
-  const baseline = top + vpad + lineH * 0.72
-
-  doc.text('TOTAL', cols[1].x + pad, baseline)
-
-  values.forEach((value, i) => {
-    const c = cols[i + 2]
-    doc.text(value, c.x + c.w - pad, baseline, { align: 'right' })
-  })
-
-  return top + height
-}
-
-// --------------------------------------------------
-// VOUCHER TABLE DATA
-// Columns: S.No | Particulars | one column per unit (Kgs, Pcs, Bundle ...)
-// Same product in different units becomes ONE row; the empty unit shows "-".
-// --------------------------------------------------
-
-const EMPTY_CELL = '-'
-
-function buildVoucherTable(items) {
-  const units = [] // unit columns, in the order they first appear
-  const products = new Map() // product name -> { name, qty: { [unit]: number } }
-
-  items.forEach((item) => {
-    const unit = item.unit || ''
-    const name = String(item.name ?? '')
-
-    if (!units.includes(unit)) units.push(unit)
-
-    if (!products.has(name)) products.set(name, { name, qty: {} })
-
-    const row = products.get(name)
-    row.qty[unit] = (row.qty[unit] || 0) + Number(item.quantity || 0)
-  })
-
-  const rows = [...products.values()].map((p, i) => [
-    String(i + 1),
-    p.name,
-    ...units.map((u) => (p.qty[u] != null ? formatQty(round3(p.qty[u])) : EMPTY_CELL)),
-  ])
-
-  const totals = units.map((u) => {
-    const sum = items
-      .filter((item) => (item.unit || '') === u)
-      .reduce((acc, item) => acc + Number(item.quantity || 0), 0)
-
-    return formatQty(round3(sum))
-  })
-
-  return { units, rows, totals }
-}
-
-// --------------------------------------------------
-// MAIN PDF GENERATOR
+// MAIN PDF GENERATOR (billing, reports and the Products IN entry list)
+// meta / fileName are optional (the Entry list uses them).
 // --------------------------------------------------
 
 export async function buildVoucherPdf({
@@ -3155,129 +3156,40 @@ export async function buildVoucherPdf({
   date,
   items,
   paper,
+  meta,
+  fileName: customFileName,
 }) {
   if (!items?.length) {
     throw new Error('There is nothing to print.')
   }
 
   const paperKey = PAPER_SIZES[paper] ? paper : getPaperSize()
-  const size = PAPER_SIZES[paperKey]
 
-  const { jsPDF } = await import('jspdf')
-
-  const doc = new jsPDF({
-    unit: 'mm',
-    format: paperKey,
-    orientation: 'portrait',
-    compress: true,
-  })
-
-  const W = size.w
-  const H = size.h
-
-  const s = W / 210
-  const fscale = 0.8 + 0.2 * s
-
-  const margin = 14 * s
-  const contentW = W - margin * 2
-
-  const bodyPt = 10.5 * fscale
-  const lineH = 5.2 * fscale
-  const vpad = 2.2 * s
-  const pad = 2.6 * s
-
+  const { doc, layout: base } = await createDocument(paperKey)
   const { profile, logo, signature } = await loadBranding()
+  const layout = { ...base, profile, logo, signature }
 
-  const layout = {
-    W,
-    H,
-    s,
-    fscale,
-    margin,
-    contentW,
-    bodyPt,
-    lineH,
-    vpad,
-    pad,
-    profile,
-    logo,
-    signature,
-  }
+  const tableTop = drawSlipHeading(
+    doc,
+    layout,
+    'PACKING SLIP',
+    meta ?? [
+      // Entries printed before billing have no voucher number yet.
+      ['Voucher ID', voucherNumber ? formatVoucher(voucherNumber) : 'Null'],
+      ['Date', formatDate(date)],
+    ],
+  )
 
-  // ---- Columns: S.No | Particulars | one column per unit ----
-  const { units, rows, totals } = buildVoucherTable(items)
+  let y = drawTable(doc, layout, items, tableTop, { productTotals: true })
 
-  const unitW = Math.max(0.1, Math.min(0.2, 0.5 / units.length))
-  const widths = [0.1, 0.9 - unitW * units.length, ...units.map(() => unitW)]
-
-  const defs = [
-    { title: 'S.No', align: 'left' },
-    { title: 'Particulars', align: 'left', wrap: true },
-    ...units.map((u) => ({ title: u || 'Qty', align: 'right' })),
-  ]
-
-  let x = margin
-  const cols = defs.map((d, i) => {
-    const col = { ...d, x, w: contentW * widths[i] }
-    x += col.w
-    return col
-  })
-
-  // Reserve room for footer, total row and (if present) signature.
-  const footerReserve = 13 * s
-  const totalH = lineH + vpad * 2
-  const gapReserve = 5 * s
-  const signatureReserve = getSignatureHeight(layout)
-
-  const bottomLimit = H - margin - footerReserve - totalH - gapReserve - signatureReserve
-
-  let y = 0
-
-  function startPage(isFirstPage = false) {
-    drawPageBase(doc, layout)
-
-    y = isFirstPage
-      ? drawVoucherHeading(
-          doc,
-          layout,
-          // Entries printed before billing have no voucher number yet.
-          `Voucher ID: ${voucherNumber ? formatVoucher(voucherNumber) : 'Null'}`,
-          `Date: ${formatDate(date)}`,
-        )
-      : margin + 8 * s
-
-    y = drawGridHeader(doc, layout, cols, y)
-  }
-
-  // First page.
-  startPage(true)
-
-  // Product rows.
-  rows.forEach((cells, index) => {
-    const { height } = measureGridRow(doc, layout, cols, cells)
-
-    if (y + height > bottomLimit) {
+  // Signature directly below the table (only if uploaded).
+  if (signature) {
+    if (y + getSignatureHeight(layout) > layout.pageBottom) {
       doc.addPage()
-      startPage(false)
+      y = layout.pageTop
     }
 
-    y = drawGridRow(doc, layout, cols, cells, index, y)
-  })
-
-  // Total row: kgs total, pcs total, bundle total ... each in its own column.
-  y = drawUnitTotals(doc, layout, cols, totals, y + 1 * s)
-
-  // Signature directly below the total (only if uploaded).
-  if (signature) {
-    drawSignature(doc, layout, y + gapReserve)
-  }
-
-  // Footer on every page.
-  const totalPages = doc.getNumberOfPages()
-
-  for (let page = 1; page <= totalPages; page += 1) {
-    doc.setPage(page)
-    drawFooter(doc, layout, page, totalPages)
+    drawSignature(doc, layout, y + 2 * layout.s)
   }
 
   const safeVoucherNumber = voucherNumber
@@ -3286,7 +3198,7 @@ export async function buildVoucherPdf({
 
   return {
     blob: doc.output('blob'),
-    fileName: `Mothys-Voucher-${safeVoucherNumber}.pdf`,
+    fileName: customFileName ?? `Mothys-Voucher-${safeVoucherNumber}.pdf`,
   }
 }
 
@@ -3304,7 +3216,7 @@ export async function downloadVoucherPdf(args) {
 }
 
 // --------------------------------------------------
-// ENTRY LIST / STOCK LIST PDFs (A4, same look as the voucher)
+// ENTRY LIST / STOCK LIST PDFs
 // --------------------------------------------------
 
 const localStamp = (d) => {
@@ -3313,146 +3225,48 @@ const localStamp = (d) => {
   return `${x.getFullYear()}-${p(x.getMonth() + 1)}-${p(x.getDate())}`
 }
 
-// Shared A4 table builder used by the entry list and the stock list.
-//  defs   : [{ title, align, wrap }]   widths : fractions that add up to 1
-//  rows   : [[cell, cell, ...], ...]   total  : { label, value }
-async function buildGridPdf({ leftText, rightText, defs, widths, rows, total, fileName }) {
-  if (!rows?.length) {
-    throw new Error('There is nothing to print.')
-  }
-
-  const size = PAPER_SIZES.a4
-  const { jsPDF } = await import('jspdf')
-
-  const doc = new jsPDF({
-    unit: 'mm',
-    format: 'a4',
-    orientation: 'portrait',
-    compress: true,
-  })
-
-  const W = size.w
-  const H = size.h
-  const s = W / 210
-  const fscale = 0.8 + 0.2 * s
-  const margin = 14 * s
-  const contentW = W - margin * 2
-
-  const { profile, logo } = await loadBranding()
-
-  const layout = {
-    W,
-    H,
-    s,
-    fscale,
-    margin,
-    contentW,
-    bodyPt: 10.5 * fscale,
-    lineH: 5.2 * fscale,
-    vpad: 2.2 * s,
-    pad: 2.6 * s,
-    profile,
-    logo,
-    signature: null, // list reports have no signature block
-  }
-
-  let x = margin
-  const cols = defs.map((d, i) => {
-    const col = { ...d, x, w: contentW * widths[i] }
-    x += col.w
-    return col
-  })
-
-  const footerReserve = 13 * s
-  const totalH = layout.lineH + layout.vpad * 2
-  const gap = 5 * s
-  const bottomLimit = H - margin - footerReserve - totalH - gap
-
-  let y = 0
-
-  const startPage = (first) => {
-    drawPageBase(doc, layout)
-
-    y = first
-      ? drawVoucherHeading(doc, layout, leftText, rightText)
-      : margin + 8 * s
-
-    y = drawGridHeader(doc, layout, cols, y)
-  }
-
-  startPage(true)
-
-  rows.forEach((cells, index) => {
-    const { height } = measureGridRow(doc, layout, cols, cells)
-
-    if (y + height > bottomLimit) {
-      doc.addPage()
-      startPage(false)
-    }
-
-    y = drawGridRow(doc, layout, cols, cells, index, y)
-  })
-
-  drawGridTotal(doc, layout, cols, total, y + gap)
-
-  const totalPages = doc.getNumberOfPages()
-
-  for (let page = 1; page <= totalPages; page += 1) {
-    doc.setPage(page)
-    drawFooter(doc, layout, page, totalPages)
-  }
-
-  return { blob: doc.output('blob'), fileName }
-}
-
-// items: [{ name, quantity, unit, at }]  ->  { blob, fileName }
+// ENTRY LIST (Products IN page) - same packing slip as billing.
+// items: [{ name, quantity, unit }]  ->  { blob, fileName }
 export async function buildEntryListPdf({ items, date = new Date() }) {
   if (!items?.length) {
     throw new Error('There is nothing to print.')
   }
 
-  return buildGridPdf({
-    leftText: `Entry List  (${items.length} ${items.length === 1 ? 'entry' : 'entries'})`,
-    rightText: `${formatDate(date)}   ${formatTime(date)}`,
-    defs: [
-      { title: 'S.No', align: 'left' },
-      { title: 'Product', align: 'left', wrap: true },
-      { title: 'Quantity', align: 'right' },
-      { title: 'Added At', align: 'right' },
+  const productCount = new Set(items.map((item) => String(item.name ?? ''))).size
+
+  return buildVoucherPdf({
+    date,
+    items,
+    paper: 'a4',
+    meta: [
+      ['Entry List', `${productCount} ${productCount === 1 ? 'entry' : 'entries'}`],
+      ['Date', formatDate(date)],
     ],
-    widths: [0.1, 0.46, 0.24, 0.2],
-    rows: items.map((item, i) => [
-      String(i + 1),
-      String(item.name ?? ''),
-      formatQtyWithUnit(Number(item.quantity), item.unit || ''),
-      item.at ? formatTime(new Date(item.at)) : '',
-    ]),
-    total: getVoucherTotal(items),
     fileName: `Mothys-Entry-List-${localStamp(date)}.pdf`,
   })
 }
 
+// STOCK REPORT (A4, same look; one Grand Total, no signature).
 // items: [{ name, quantity, unit }]  ->  { blob, fileName }
 export async function buildStockListPdf({ items, date = new Date() }) {
   if (!items?.length) {
     throw new Error('There is nothing to print.')
   }
 
-  return buildGridPdf({
-    leftText: `Stock Report  (${items.length} ${items.length === 1 ? 'item' : 'items'})`,
-    rightText: `As on ${formatDate(date)}   ${formatTime(date)}`,
-    defs: [
-      { title: 'S.No', align: 'left' },
-      { title: 'Product', align: 'left', wrap: true },
-      { title: 'Remaining Quantity', align: 'right' },
-    ],
-    widths: [0.12, 0.56, 0.32],
-    rows: items.map((item, i) => [
-      String(i + 1),
-      String(item.name ?? ''),
-      formatQtyWithUnit(Number(item.quantity), item.unit || ''),
-    ]),
-    total: getVoucherTotal(items),
+  const { doc, layout: base } = await createDocument('a4')
+  const { profile, logo } = await loadBranding()
+  const layout = { ...base, profile, logo }
+
+  const tableTop = drawSlipHeading(doc, layout, 'STOCK REPORT', [
+    ['Items', items.length],
+    ['Date', formatDate(date)],
+    ['Time', formatTime(date)],
+  ])
+
+  drawTable(doc, layout, items, tableTop, { productTotals: false })
+
+  return {
+    blob: doc.output('blob'),
     fileName: `Mothys-Stock-${localStamp(date)}.pdf`,
-  })
+  }
 }
