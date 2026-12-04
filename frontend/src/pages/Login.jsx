@@ -60,7 +60,7 @@
 //         {formError && <div className="form-error">{formError}</div>}
 
 //         <div className="field">
-//           <label htmlFor="username">Username / Email</label>
+//           <label htmlFor="username">Username or email</label>
 //           <input
 //             id="username"
 //             className={`input ${errors.username ? 'invalid' : ''}`}
@@ -179,7 +179,7 @@ export default function Login() {
         )}
 
         <div className="field">
-          <label htmlFor="username">Username / Email</label>
+          <label htmlFor="username">Username or email</label>
 
           <input
             id="username"

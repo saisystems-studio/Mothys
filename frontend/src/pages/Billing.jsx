@@ -891,7 +891,7 @@
 //               <CheckCircle2 size={22} />
 //             </div>
 //             <div>
-//               <h3>Voucher {formatVoucher(bill.voucherNumber)} created</h3>
+//               <h3>Voucher {formatVoucher(bill.voucherNumber)} Created</h3>
 //               <p>Billing submitted successfully</p>
 //             </div>
 //           </div>
@@ -1691,7 +1691,7 @@
   //               <CheckCircle2 size={22} />
   //             </div>
   //             <div>
-  //               <h3>Voucher {formatVoucher(bill.voucherNumber)} created</h3>
+  //               <h3>Voucher {formatVoucher(bill.voucherNumber)} Created</h3>
   //               <p>Billing submitted successfully</p>
   //             </div>
   //           </div>
@@ -2678,7 +2678,7 @@
 //               <CheckCircle2 size={22} />
 //             </div>
 //             <div>
-//               <h3>Voucher {formatVoucher(bill.voucherNumber)} created</h3>
+//               <h3>Voucher {formatVoucher(bill.voucherNumber)} Created</h3>
 //               <p>Billing submitted successfully</p>
 //             </div>
 //           </div>
@@ -3650,7 +3650,7 @@ function VoucherCreatedModal({ bill, paper, onClose }) {
               <CheckCircle2 size={22} />
             </div>
             <div>
-              <h3>Voucher {formatVoucher(bill.voucherNumber)} created</h3>
+              <h3>Voucher {formatVoucher(bill.voucherNumber)} Created</h3>
               <p>Billing submitted successfully</p>
             </div>
           </div>
@@ -4259,10 +4259,8 @@ export default function Billing() {
         .vm-line-head {
           background: var(--surface-2);
           color: var(--muted);
-          font-size: 10px;
-          font-weight: 750;
-          letter-spacing: .55px;
-          text-transform: uppercase;
+          font-size: 12px;
+          font-weight: 600;
         }
 
         .vm-line-total {

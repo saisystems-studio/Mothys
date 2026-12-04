@@ -807,7 +807,7 @@
 //             <Search size={18} />
 
 //             <input
-//               placeholder="Search Product"
+//               placeholder="Search product"
 //               value={search}
 //               onChange={(e) => setSearch(e.target.value)}
 //             />
@@ -857,7 +857,7 @@
 
 //           <div className="field">
 //             <label htmlFor="p-name">
-//               Product Name <span className="req">*</span>
+//               Product name <span className="req">*</span>
 //             </label>
 
 //             <div className="name-search">
@@ -1128,7 +1128,7 @@
 
 //             <div className="field">
 //               <label htmlFor="e-name">
-//                 Product Name <span className="req">*</span>
+//                 Product name <span className="req">*</span>
 //               </label>
 
 //               <input
@@ -2000,10 +2000,8 @@ export default function Products() {
         .suggest-head {
           padding: 6px 10px 4px;
           color: var(--placeholder);
-          font-size: 11px;
-          font-weight: 700;
-          letter-spacing: .04em;
-          text-transform: uppercase;
+          font-size: 12px;
+          font-weight: 600;
         }
 
         .suggest-item {
@@ -2057,7 +2055,7 @@ export default function Products() {
             <Search size={18} />
 
             <input
-              placeholder="Search Product"
+              placeholder="Search product"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
@@ -2107,7 +2105,7 @@ export default function Products() {
 
           <div className="field">
             <label htmlFor="p-name">
-              Product Name <span className="req">*</span>
+              Product name <span className="req">*</span>
             </label>
 
             <div className="name-search">
@@ -2350,7 +2348,7 @@ export default function Products() {
 
             <div className="field">
               <label htmlFor="e-name">
-                Product Name <span className="req">*</span>
+                Product name <span className="req">*</span>
               </label>
 
               <input

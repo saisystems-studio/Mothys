@@ -42,7 +42,7 @@ export default function AuthLayout({ children }) {
         </div>
 
         <p className="auth-brand-tagline">
-          EXCELLENCE IN EVERY DETAIL
+          Excellence in every detail
         </p>
       </section>
 

@@ -26,11 +26,9 @@ const fieldGrid = {
 
 const sectionTitle = {
   margin: '0 0 12px',
-  fontSize: 12,
+  fontSize: 15,
   fontWeight: 700,
-  letterSpacing: '0.06em',
-  textTransform: 'uppercase',
-  color: 'var(--muted)',
+  color: 'var(--navy)',
 }
 
 const iconBtn = {
@@ -302,7 +300,7 @@ export default function CompanyProfileCard() {
         <div style={fieldGrid}>
           <div className="field">
             <label htmlFor="c-name">
-              Company Name <span className="req">*</span>
+              Company name <span className="req">*</span>
             </label>
             <input
               id="c-name"
@@ -319,7 +317,7 @@ export default function CompanyProfileCard() {
 
           <div className="field">
             <label htmlFor="c-phone">
-              Contact Number <span className="req">*</span>
+              Contact number <span className="req">*</span>
             </label>
             <input
               id="c-phone"
@@ -350,7 +348,7 @@ export default function CompanyProfileCard() {
 
           <div className="field" style={{ gridColumn: '1 / -1' }}>
             <label htmlFor="c-address">
-              Company Address <span className="req">*</span>
+              Company address <span className="req">*</span>
             </label>
             <textarea
               id="c-address"

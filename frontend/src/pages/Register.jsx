@@ -165,7 +165,7 @@ export default function Register() {
         <div className="auth-card" style={{ padding: 0, boxShadow: 'none' }}>
           <div className="auth-card-head">
             <UserPlus size={32} strokeWidth={2} />
-            <h2>Registration complete</h2>
+            <h2>Registration Complete</h2>
           </div>
           <div className="form-success" style={{ marginBottom: 16 }}>{successMessage}</div>
           <Link to="/login" className="btn btn-primary btn-block">Go to Login</Link>
@@ -185,7 +185,7 @@ export default function Register() {
         {formError && <div className="form-error">{formError}</div>}
 
         <div className="field">
-          <label htmlFor="name">Full Name</label>
+          <label htmlFor="name">Full name</label>
           <input
             id="name"
             className={`input ${errors.name ? 'invalid' : ''}`}
@@ -213,7 +213,7 @@ export default function Register() {
         </div>
 
         <div className="field">
-          <label htmlFor="contact">Contact Number</label>
+          <label htmlFor="contact">Contact number</label>
           <input
             id="contact"
             type="tel"

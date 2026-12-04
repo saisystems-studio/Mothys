@@ -5,8 +5,8 @@
   min-height: 100%;
 }
 .auth-brand {
-  background: var(--sidebar-bg);
-  color: #fff;
+  background: var(--brand-panel);
+  color: var(--navy);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -21,12 +21,12 @@
   letter-spacing: -0.3px;
 }
 .auth-brand-sub {
-  color: color-mix(in srgb, var(--sidebar-text) 85%, white);
+  color: var(--muted);
   font-size: 17px;
   margin-top: 8px;
 }
 .auth-brand-text {
-  color: var(--sidebar-text);
+  color: var(--muted);
   font-size: 14px;
   max-width: 300px;
   margin-top: 28px;
@@ -99,7 +99,8 @@
 .sidebar {
   width: var(--sidebar-w);
   flex: none;
-  background: linear-gradient(180deg, var(--sidebar-bg) 0%, var(--sidebar-bg-2) 100%);
+  background: var(--sidebar-bg);
+  border-right: 1px solid var(--sidebar-border);
   color: var(--sidebar-text);
   display: flex;
   flex-direction: column;
@@ -115,7 +116,7 @@
   display: inline-flex;
   align-items: center;
   gap: 9px;
-  color: #fff;
+  color: var(--navy);
   font-size: 21px;
   font-weight: 700;
 }
@@ -493,11 +494,9 @@ table.data .chk {
   gap: 5px;
 }
 .filter-group > .field-label {
-  font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
+  font-size: 12px;
   color: var(--muted);
-  font-weight: 700;
+  font-weight: 600;
 }
 .segmented {
   display: inline-flex;
@@ -714,12 +713,13 @@ table.data .chk {
     display: flex;
     align-items: center;
     gap: 12px;
-    background: var(--sidebar-bg);
-    color: #fff;
+    background: var(--card-bg);
+    color: var(--navy);
+    border-bottom: 1px solid var(--row-border);
     padding: 10px 16px;
   }
   .mobile-bar .eye-btn {
-    color: #fff;
+    color: var(--navy);
   }
   .topbar {
     padding: 0 16px;
@@ -771,8 +771,8 @@ table.data .chk {
 
 .auth-brand {
   background:
-    radial-gradient(circle at 50% 38%, color-mix(in srgb, var(--gold) 14%, transparent) 0%, transparent 55%),
-    linear-gradient(150deg, var(--sidebar-bg) 0%, var(--sidebar-bg-2) 100%);
+    radial-gradient(circle at 50% 38%, rgba(255, 255, 255, 0.75) 0%, transparent 60%),
+    var(--brand-panel);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -783,49 +783,60 @@ table.data .chk {
 
 
 .auth-brand h1 {
-  color: #ffffff;
-  font-size: clamp(26px, 3vw, 38px);
+  color: var(--navy);
+  font-size: clamp(26px, 3vw, 36px);
   font-weight: 700;
-  letter-spacing: -0.8px;
+  letter-spacing: -0.5px;
   margin: 0;
 }
 
+/* Divider: two navy lines that fade out, with a red diamond in the middle */
 .auth-brand-divider {
-  width: min(230px, 65%);
-  height: 1px;
-  background: linear-gradient(
-    90deg,
-    transparent,
-    var(--gold),
-    var(--gold-soft),
-    var(--gold),
-    transparent
-  );
-  margin: 25px 0 18px;
-  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: min(240px, 70%);
+  margin: 20px 0 16px;
+}
+
+.auth-brand-divider::before,
+.auth-brand-divider::after {
+  content: '';
+  flex: 1;
+  height: 2px;
+  border-radius: 2px;
+}
+
+.auth-brand-divider::before {
+  background: linear-gradient(90deg, transparent, var(--royal));
+}
+
+.auth-brand-divider::after {
+  background: linear-gradient(90deg, var(--royal), transparent);
 }
 
 .auth-brand-divider span {
-  position: absolute;
-  width: 7px;
-  height: 7px;
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
   background: var(--gold);
-  border: 1px solid var(--gold-soft);
   transform: rotate(45deg);
-  left: 50%;
-  top: -3px;
+  box-shadow:
+    0 0 0 3px var(--brand-panel),
+    0 0 0 4px color-mix(in srgb, var(--royal) 45%, transparent),
+    0 2px 8px color-mix(in srgb, var(--gold) 45%, transparent);
 }
 
 .auth-brand-tagline {
-  color: color-mix(in srgb, var(--gold) 60%, white);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 3px;
+  color: var(--muted);
+  font-size: 15px;
+  font-weight: 500;
   margin: 0;
 }
 
 .auth-panel {
-  background: var(--surface-2);
+  background: var(--page-bg);
 }
 
 .auth-card {
@@ -838,10 +849,10 @@ table.data .chk {
   gap: 10px;
   margin-top: 28px;
   padding: 12px 25px;
-  border: 1px solid var(--gold);
+  border: 1px solid var(--royal);
   border-radius: 9px;
-  background: linear-gradient(135deg, var(--gold), var(--gold-soft));
-  color: var(--navy);
+  background: var(--royal);
+  color: #fff;
   font-size: 14px;
   font-weight: 700;
   cursor: pointer;
@@ -850,7 +861,8 @@ table.data .chk {
 
 .pwa-install-button:hover {
   transform: translateY(-2px);
-  box-shadow: 0 7px 18px rgba(0, 0, 0, 0.18);
+  background: var(--royal-hover);
+  box-shadow: 0 7px 18px rgba(var(--shadow-rgb), 0.18);
 }
 /* =====================================================================
    UI POLISH LAYER (theme-aware)
@@ -887,7 +899,7 @@ table.data .chk {
   max-width: 100%;
   object-fit: contain;
   user-select: none;
-  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.25));
+  filter: drop-shadow(0 2px 4px rgba(var(--shadow-rgb), 0.12));
 }
 .logo-sm .logo-img {
   height: 34px;
@@ -904,7 +916,7 @@ table.data .chk {
   justify-content: center;
   padding: 6px 6px 18px;
   margin: 0 4px 14px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  border-bottom: 1px solid var(--row-border);
 }
 .sidebar-brand .logo {
   width: 100%;
@@ -924,13 +936,13 @@ table.data .chk {
   max-height: 190px;
   object-fit: contain;
   user-select: none;
-  filter: drop-shadow(0 8px 22px rgba(0, 0, 0, 0.35));
+  filter: drop-shadow(0 8px 18px rgba(var(--shadow-rgb), 0.16));
 }
 
 /* ---------- Sidebar ---------- */
 .sidebar {
   padding: 20px 12px 16px;
-  box-shadow: 1px 0 0 rgba(255, 255, 255, 0.04), 4px 0 24px rgba(var(--shadow-rgb), 0.12);
+  box-shadow: 4px 0 18px rgba(var(--shadow-rgb), 0.04);
   overflow-y: auto;
 }
 .sidebar-nav {
@@ -948,7 +960,7 @@ table.data .chk {
   opacity: 0.85;
 }
 .nav-item:hover {
-  color: #fff;
+  color: var(--sidebar-hover-text);
 }
 .nav-item.active {
   background: var(--sidebar-active-bg);
@@ -973,7 +985,8 @@ table.data .chk {
   margin-top: 6px;
 }
 .nav-logout:hover {
-  background: color-mix(in srgb, var(--red) 22%, transparent);
+  background: var(--red-tint);
+  color: var(--red-ink);
 }
 
 /* ---------- Page chrome ---------- */
@@ -1095,11 +1108,9 @@ body {
 /* ---------- Tables ---------- */
 table.data th {
   background: var(--table-head);
-  color: var(--muted);
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.4px;
-  text-transform: uppercase;
+  color: var(--navy);
+  font-size: 13px;
+  font-weight: 600;
 }
 table.data tbody tr {
   transition: background 0.12s;
@@ -1188,8 +1199,8 @@ tr.row-selected:hover td {
     padding: 18px 14px 36px;
   }
   .mobile-bar {
-    background: linear-gradient(90deg, var(--sidebar-bg), var(--sidebar-bg-2));
-    box-shadow: 0 2px 10px rgba(var(--shadow-rgb), 0.2);
+    background: var(--card-bg);
+    box-shadow: 0 1px 0 var(--row-border), 0 2px 10px rgba(var(--shadow-rgb), 0.06);
     position: sticky;
     top: 0;
     z-index: 70;

@@ -1,0 +1,79 @@
+/* =====================================================================
+   Mothys design tokens: Crimson Heritage
+   Wine sidebar, crimson buttons and gold accents, matched to the logo.
+   Every component reads only these variables.
+   ===================================================================== */
+
+:root {
+  /* Brand */
+  --royal: #a51d24;          /* primary action colour */
+  --royal-hover: #861419;
+  --royal-strong: #6e1015;
+  --royal-tint: #fbeceb;     /* light primary background */
+  --royal-tint-2: #fdf6f5;   /* very light primary background */
+  --royal-soft: #e5aaa7;     /* primary-tinted border */
+  --gold: #d6a23a;           /* accent: active marks, brand details */
+  --gold-soft: #f6e7c4;
+  --edit: #9a6b1f;      /* edit icon buttons */
+  --edit-hover: #7f5717;
+
+  /* Text */
+  --navy: #2d1517;           /* headings, strong numbers */
+  --navy-text: #2d1517;
+  --ink: #352527;            /* body text */
+  --muted: #74605f;
+  --placeholder: #a08e8c;
+
+  /* Surfaces */
+  --page-bg: #f7f3ee;
+  --card-bg: #ffffff;
+  --surface-2: #fbf8f4;      /* subtle panels, hovered rows */
+  --border: #e5dad2;
+  --row-border: #efe7e1;
+  --table-head: #f5ede6;
+
+  /* Sidebar */
+  --sidebar-bg: #2a0f13;
+  --sidebar-bg-2: #44161c;
+  --sidebar-text: #e6d3cf;
+  --sidebar-hover: rgba(255, 255, 255, 0.07);
+  --sidebar-active-bg: rgba(214, 162, 58, 0.18);
+  --sidebar-active-text: #ffffff;
+  --sidebar-active-mark: var(--gold);
+
+  /* Status colours */
+  --green: #2f7d32;
+  --green-hover: #25672a;
+  --green-tint: #e1f3df;
+  --green-ink: #1d4d20;
+  --red: #d93a1f;
+  --red-hover: #b52e16;
+  --red-ink: #a3291a;
+  --red-tint: #fde9e4;
+  --amber: #c27c0e;
+  --amber-hover: #a1660a;
+  --amber-tint: #fbefd2;
+  --amber-ink: #6e3d07;
+  --blue-tint: var(--royal-tint);
+
+  /* Overlay & shadows (tinted with the theme's dark colour) */
+  --shadow-rgb: 42, 15, 19;
+  --scrim: rgba(42, 15, 19, 0.5);
+  --meta-theme: #2a0f13;
+}
+:root {
+  /* Shape & type (shared by all themes) */
+  --radius-sm: 8px;
+  --radius: 12px;
+  --radius-lg: 14px;
+  --shadow-card: 0 1px 2px rgba(var(--shadow-rgb), 0.04),
+    0 4px 14px rgba(var(--shadow-rgb), 0.06);
+  --shadow-hover: 0 2px 4px rgba(var(--shadow-rgb), 0.05),
+    0 10px 24px rgba(var(--shadow-rgb), 0.1);
+  --shadow-pop: 0 16px 40px rgba(var(--shadow-rgb), 0.2);
+  --focus-ring: 0 0 0 3px color-mix(in srgb, var(--royal) 18%, transparent);
+  --font: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+
+  /* Layout */
+  --sidebar-w: 236px;
+}

@@ -45,7 +45,7 @@
   //   { key: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
   //   { key: 'products', label: 'Products', icon: Package },
   //   { key: 'units', label: 'Units', icon: Layers },
-  //   { key: 'products_in', label: 'Products IN', icon: PackagePlus },
+  //   { key: 'products_in', label: 'Products In', icon: PackagePlus },
   //   { key: 'billing', label: 'Billing', icon: ShoppingCart },
   //   { key: 'stock', label: 'Stock', icon: Database },
   //   { key: 'reports', label: 'Reports', icon: BarChart3 },
@@ -184,7 +184,7 @@
   //       <style>{PERMISSION_STYLES}</style>
 
   //       <label>
-  //         Page Permissions{' '}
+  //         Page permissions{' '}
   //         <span style={{ fontWeight: 400, color: 'var(--muted)', fontSize: 12 }}>
   //           ({selectedCount}/{PAGE_PERMISSIONS.length})
   //         </span>
@@ -680,14 +680,14 @@
   //               </div>
 
   //               <div className="sub-item">
-  //                 <span>Remaining Days</span>
+  //                 <span>Remaining days</span>
   //                 <strong>
   //                   {subscription?.remaining_days ?? 'Unlimited / N/A'}
   //                 </strong>
   //               </div>
 
   //               <div className="sub-item">
-  //                 <span>Authorized Devices</span>
+  //                 <span>Authorized devices</span>
   //                 <strong>
   //                   {subscription?.active_devices ?? 0}
   //                   {' / '}
@@ -1094,7 +1094,7 @@
   //             )}
 
   //             <div className="field">
-  //               <label htmlFor="rp-pass">New Password</label>
+  //               <label htmlFor="rp-pass">New password</label>
 
   //               <PasswordInput
   //                 id="rp-pass"
@@ -1224,7 +1224,7 @@
     { key: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
     { key: 'products', label: 'Products', icon: Package },
     { key: 'units', label: 'Units', icon: Layers },
-    { key: 'products_in', label: 'Products IN', icon: PackagePlus },
+    { key: 'products_in', label: 'Products In', icon: PackagePlus },
     { key: 'billing', label: 'Billing', icon: ShoppingCart },
     { key: 'stock', label: 'Stock', icon: Database },
     { key: 'reports', label: 'Reports', icon: BarChart3 },
@@ -1363,7 +1363,7 @@
         <style>{PERMISSION_STYLES}</style>
 
         <label>
-          Page Permissions{' '}
+          Page permissions{' '}
           <span style={{ fontWeight: 400, color: 'var(--muted)', fontSize: 12 }}>
             ({selectedCount}/{PAGE_PERMISSIONS.length})
           </span>
@@ -1491,10 +1491,8 @@
 
   .sub-item span {
     display: block;
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: .04em;
     color: var(--muted, var(--muted));
     margin-bottom: 2px;
   }
@@ -1859,14 +1857,14 @@
                 </div>
 
                 <div className="sub-item">
-                  <span>Remaining Days</span>
+                  <span>Remaining days</span>
                   <strong>
                     {subscription?.remaining_days ?? 'Unlimited / N/A'}
                   </strong>
                 </div>
 
                 <div className="sub-item">
-                  <span>Authorized Devices</span>
+                  <span>Authorized devices</span>
                   <strong>
                     {subscription?.active_devices ?? 0}
                     {' / '}
@@ -2279,7 +2277,7 @@
               )}
 
               <div className="field">
-                <label htmlFor="rp-pass">New Password</label>
+                <label htmlFor="rp-pass">New password</label>
 
                 <PasswordInput
                   id="rp-pass"

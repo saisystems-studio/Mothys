@@ -1,76 +1,88 @@
 /* =====================================================================
-   Mothys design tokens: Crimson Heritage
-   Wine sidebar, crimson buttons and gold accents, matched to the logo.
-   Every component reads only these variables.
+   Mothys design tokens: Sky Navy (light theme)
+   Option 09 from the palette sheet. Light page, white cards and sidebar,
+   navy primary and red accent. Every component reads only these variables.
+
+   Palette
+     Background   #F5F8FC
+     Surface      #FFFFFF
+     Brand panel  #E6EEF8
+     Primary      #1E4E8C
+     Accent       #C62828
+     Text         #1E2735
    ===================================================================== */
 
 :root {
   /* Brand */
-  --royal: #a51d24;          /* primary action colour */
-  --royal-hover: #861419;
-  --royal-strong: #6e1015;
-  --royal-tint: #fbeceb;     /* light primary background */
-  --royal-tint-2: #fdf6f5;   /* very light primary background */
-  --royal-soft: #e5aaa7;     /* primary-tinted border */
-  --gold: #d6a23a;           /* accent: active marks, brand details */
-  --gold-soft: #f6e7c4;
-  --edit: #9a6b1f;      /* edit icon buttons */
-  --edit-hover: #7f5717;
+  --royal: #1e4e8c;          /* primary: buttons, links, active items */
+  --royal-hover: #183f72;
+  --royal-strong: #12305a;
+  --royal-tint: #e6eef8;     /* brand panel, light primary background */
+  --royal-tint-2: #f0f5fb;   /* very light primary background */
+  --royal-soft: #b9cbe3;     /* primary-tinted border */
+  --gold: #c62828;           /* accent: highlights, dividers, active marks */
+  --gold-soft: #f9e3e3;
+  --brand-panel: #e6eef8;
+  --edit: #2f6db5;           /* edit icon buttons */
+  --edit-hover: #255a96;
 
   /* Text */
-  --navy: #2d1517;           /* headings, strong numbers */
-  --navy-text: #2d1517;
-  --ink: #352527;            /* body text */
-  --muted: #74605f;
-  --placeholder: #a08e8c;
+  --navy: #1e2735;           /* headings, strong numbers */
+  --navy-text: #1e2735;
+  --ink: #2a3444;            /* body text */
+  --muted: #66717f;
+  --placeholder: #9aa4b2;
 
   /* Surfaces */
-  --page-bg: #f7f3ee;
+  --page-bg: #f5f8fc;
   --card-bg: #ffffff;
-  --surface-2: #fbf8f4;      /* subtle panels, hovered rows */
-  --border: #e5dad2;
-  --row-border: #efe7e1;
-  --table-head: #f5ede6;
+  --surface: #ffffff;
+  --surface-2: #f8fafd;      /* subtle panels, hovered rows */
+  --border: #dfe6ef;
+  --row-border: #e8edf4;
+  --table-head: #eef3f9;
 
-  /* Sidebar */
-  --sidebar-bg: #2a0f13;
-  --sidebar-bg-2: #44161c;
-  --sidebar-text: #e6d3cf;
-  --sidebar-hover: rgba(255, 255, 255, 0.07);
-  --sidebar-active-bg: rgba(214, 162, 58, 0.18);
-  --sidebar-active-text: #ffffff;
-  --sidebar-active-mark: var(--gold);
+  /* Sidebar (light) */
+  --sidebar-bg: #ffffff;
+  --sidebar-bg-2: #ffffff;
+  --sidebar-border: #e3e9f1;
+  --sidebar-text: #4a5566;
+  --sidebar-hover: #f0f5fb;
+  --sidebar-hover-text: #1e2735;
+  --sidebar-active-bg: #e6eef8;
+  --sidebar-active-text: #1e4e8c;
+  --sidebar-active-mark: #1e4e8c;
 
   /* Status colours */
-  --green: #2f7d32;
-  --green-hover: #25672a;
-  --green-tint: #e1f3df;
+  --green: #2e7d32;
+  --green-hover: #256628;
+  --green-tint: #e3f3e4;
   --green-ink: #1d4d20;
-  --red: #d93a1f;
-  --red-hover: #b52e16;
-  --red-ink: #a3291a;
-  --red-tint: #fde9e4;
+  --red: #c62828;
+  --red-hover: #a82020;
+  --red-ink: #a12020;
+  --red-tint: #fdeaea;
   --amber: #c27c0e;
   --amber-hover: #a1660a;
   --amber-tint: #fbefd2;
   --amber-ink: #6e3d07;
   --blue-tint: var(--royal-tint);
 
-  /* Overlay & shadows (tinted with the theme's dark colour) */
-  --shadow-rgb: 42, 15, 19;
-  --scrim: rgba(42, 15, 19, 0.5);
-  --meta-theme: #2a0f13;
+  /* Overlay & shadows (tinted with the theme's text colour) */
+  --shadow-rgb: 30, 39, 53;
+  --scrim: rgba(30, 39, 53, 0.45);
+  --meta-theme: #1e4e8c;
 }
 :root {
-  /* Shape & type (shared by all themes) */
+  /* Shape & type */
   --radius-sm: 8px;
   --radius: 12px;
   --radius-lg: 14px;
   --shadow-card: 0 1px 2px rgba(var(--shadow-rgb), 0.04),
-    0 4px 14px rgba(var(--shadow-rgb), 0.06);
+    0 4px 14px rgba(var(--shadow-rgb), 0.05);
   --shadow-hover: 0 2px 4px rgba(var(--shadow-rgb), 0.05),
-    0 10px 24px rgba(var(--shadow-rgb), 0.1);
-  --shadow-pop: 0 16px 40px rgba(var(--shadow-rgb), 0.2);
+    0 10px 24px rgba(var(--shadow-rgb), 0.08);
+  --shadow-pop: 0 16px 40px rgba(var(--shadow-rgb), 0.18);
   --focus-ring: 0 0 0 3px color-mix(in srgb, var(--royal) 18%, transparent);
   --font: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 

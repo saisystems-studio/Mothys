@@ -8,17 +8,17 @@ import { getUnits } from '../services/unitsService'
 import { formatDate } from '../utils/format'
 
 const CARDS = [
-  { key: 'total_products', label: 'Total Products', icon: Box },
-  { key: 'total_units', label: 'Total Units', icon: Layers },
-  { key: 'today_entries', label: "Today's Entries", icon: FileText },
-  { key: 'today_billings', label: "Today's Billings", icon: ShoppingCart },
+  { key: 'total_products', label: 'Total products', icon: Box },
+  { key: 'total_units', label: 'Total units', icon: Layers },
+  { key: 'today_entries', label: "Today's entries", icon: FileText },
+  { key: 'today_billings', label: "Today's billings", icon: ShoppingCart },
 ]
 
 const ACTIONS = [
-  { label: 'Add Product', icon: Box, to: '/products?add=1' },
-  { label: 'Product IN', icon: Layers, to: '/entry' },
+  { label: 'Add product', icon: Box, to: '/products?add=1' },
+  { label: 'Products in', icon: Layers, to: '/entry' },
   { label: 'Billing', icon: ShoppingCart, to: '/billing' },
-  { label: 'View Reports', icon: BarChart3, to: '/reports' },
+  { label: 'View reports', icon: BarChart3, to: '/reports' },
 ]
 
 // Products and units are counted from the real lists so that deactivated

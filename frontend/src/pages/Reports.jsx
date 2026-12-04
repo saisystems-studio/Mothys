@@ -1290,7 +1290,7 @@
 // //           <section className="report-filter-panel">
 // //             <div className="report-filter-title">
 // //               <div>
-// //                 <h3>Report filters</h3>
+// //                 <h3>Report Filters</h3>
 // //                 <p>Choose a period and product to view your report</p>
 // //               </div>
 
@@ -3032,7 +3032,7 @@
 // //           <section className="report-filter-panel">
 // //             <div className="report-filter-title">
 // //               <div>
-// //                 <h3>Report filters</h3>
+// //                 <h3>Report Filters</h3>
 // //                 <p>Choose a period and product to view your report</p>
 // //               </div>
 
@@ -4750,7 +4750,7 @@
 // //           <section className="report-filter-panel">
 // //             <div className="report-filter-title">
 // //               <div>
-// //                 <h3>Report filters</h3>
+// //                 <h3>Report Filters</h3>
 // //                 <p>Choose a period and product to view your report</p>
 // //               </div>
 
@@ -6480,7 +6480,7 @@
 //           <section className="report-filter-panel">
 //             <div className="report-filter-title">
 //               <div>
-//                 <h3>Report filters</h3>
+//                 <h3>Report Filters</h3>
 //                 <p>Choose a period and product to view your report</p>
 //               </div>
 
@@ -8168,10 +8168,8 @@ export default function Reports() {
           padding: 14px 18px;
           background: var(--surface-2);
           color: var(--muted);
-          font-size: 10px;
-          font-weight: 750;
-          letter-spacing: .55px;
-          text-transform: uppercase;
+          font-size: 12px;
+          font-weight: 600;
           white-space: nowrap;
         }
 
@@ -8442,10 +8440,8 @@ export default function Reports() {
         .vm-line-head {
           background: var(--surface-2);
           color: var(--muted);
-          font-size: 10px;
-          font-weight: 750;
-          letter-spacing: .55px;
-          text-transform: uppercase;
+          font-size: 12px;
+          font-weight: 600;
         }
 
         .vm-line-total {
@@ -8689,7 +8685,7 @@ export default function Reports() {
           <section className="report-filter-panel">
             <div className="report-filter-title">
               <div>
-                <h3>Report filters</h3>
+                <h3>Report Filters</h3>
                 <p>Choose a period and product to view your report</p>
               </div>
 

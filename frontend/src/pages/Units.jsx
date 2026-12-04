@@ -134,7 +134,7 @@ export default function Units() {
         <div className="page-head-tools">
           <label className="search-box">
             <Search size={18} />
-            <input placeholder="Search Unit" value={search} onChange={(e) => setSearch(e.target.value)} />
+            <input placeholder="Search unit" value={search} onChange={(e) => setSearch(e.target.value)} />
           </label>
           {hiddenUnits.length > 0 && (
             <button type="button" className="btn btn-outline" onClick={() => setShowHidden(true)}>
