@@ -437,13 +437,15 @@
 
 
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
 
 from app.core.database import get_db
 from app.core.security import (
     get_current_user,
+    get_user_permissions,
+    is_registered_admin,
     require_page_permission
 )
 
@@ -459,10 +461,32 @@ from app.schemas.products import (
 )
 
 
+# Reading the list is also needed by Products In, Billing, Stock and Reports
+# (product names and units). Adding, editing and deleting still need the
+# "products" page permission.
+_READ_PAGES = ("products", "units", "products_in", "billing", "stock", "reports")
+
+
+def _products_permission(
+    request: Request,
+    current_user: User = Depends(get_current_user)
+):
+    if request.method == "GET":
+        if is_registered_admin(current_user):
+            return current_user
+
+        permissions = get_user_permissions(current_user)
+
+        if any(permissions.get(p) is True for p in _READ_PAGES):
+            return current_user
+
+    return require_page_permission("products")(current_user)
+
+
 router = APIRouter(
     prefix="/products",
     tags=["Products"],
-    dependencies=[Depends(require_page_permission("products"))]
+    dependencies=[Depends(_products_permission)]
 )
 
 

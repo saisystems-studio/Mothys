@@ -450,6 +450,7 @@
 
 
 
+from datetime import datetime
 from decimal import Decimal
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -471,7 +472,8 @@ from app.models.users import User
 from app.schemas.stock_movements import (
     StockMovementCreate,
     StockMovementResponse,
-    StockAdjustmentCreate
+    StockAdjustmentCreate,
+    StockEntryUpdate
 )
 
 
@@ -558,6 +560,25 @@ def get_stock(
     ]
 
 
+# Entry page date/time -> server local time (same clock as created_at).
+# Empty values or a future day fall back to now.
+def _entry_time(value):
+    now = datetime.now()
+
+    if value is None:
+        return now
+
+    if value.tzinfo is not None:
+        value = value.astimezone().replace(tzinfo=None)
+
+    # A future day is not allowed; keep the time as sent otherwise,
+    # so KGS and PCS saved in one click keep the same time.
+    if value.date() > now.date():
+        return now
+
+    return value
+
+
 # =========================================================
 # CREATE STOCK ENTRY
 # Adds incoming stock for a product and selected unit.
@@ -633,7 +654,8 @@ def create_stock_entry(
         unit_id=unit_id,
         movement_type="IN",
         quantity=stock_data.quantity,
-        created_by=current_user.id
+        created_by=current_user.id,
+        created_at=_entry_time(stock_data.entry_at)
     )
 
     try:
@@ -808,4 +830,184 @@ def create_stock_adjustment(
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Unexpected error while adjusting stock"
+        )
+
+
+# =========================================================
+# ENTRY LIST (Products In page)
+# Stock IN entries of the whole company, so every user
+# with Products In access sees the same list.
+# =========================================================
+
+def _entry_row(m):
+    return {
+        "id": m.id,
+        "product_id": m.product_id,
+        "unit_id": m.unit_id,
+        "quantity": m.quantity,
+        "created_by": m.created_by,
+        # Server local time with its offset, so browsers show the right time.
+        "created_at": m.created_at.astimezone().isoformat()
+    }
+
+
+def _get_entry(db, company_id, entry_id):
+    entry = (
+        db.query(StockMovement)
+        .filter(
+            StockMovement.id == entry_id,
+            StockMovement.company_id == company_id,
+            StockMovement.movement_type == "IN",
+            StockMovement.voucher_item_id.is_(None)
+        )
+        .first()
+    )
+
+    if not entry:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Entry not found"
+        )
+
+    return entry
+
+
+def _check_stock_after_change(db, company_id, entry, change):
+    # change < 0 takes stock out; it must not go below zero.
+    if change >= 0:
+        return
+
+    remaining = (
+        db.query(
+            func.coalesce(
+                func.sum(
+                    case(
+                        (
+                            StockMovement.movement_type == "OUT",
+                            -StockMovement.quantity
+                        ),
+                        else_=StockMovement.quantity
+                    )
+                ),
+                0
+            )
+        )
+        .filter(
+            StockMovement.company_id == company_id,
+            StockMovement.product_id == entry.product_id,
+            StockMovement.unit_id == entry.unit_id
+        )
+        .scalar()
+    )
+
+    remaining = Decimal(str(remaining))
+
+    if remaining + change < 0:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=(
+                f"Not enough stock to reduce. "
+                f"Available: {remaining}"
+            )
+        )
+
+
+@router.get(
+    "/entries",
+    dependencies=[Depends(require_page_permission("products_in"))]
+)
+def get_stock_entries(
+    start: datetime,
+    end: datetime,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    if start.tzinfo is not None:
+        start = start.astimezone().replace(tzinfo=None)
+
+    if end.tzinfo is not None:
+        end = end.astimezone().replace(tzinfo=None)
+
+    entries = (
+        db.query(StockMovement)
+        .filter(
+            StockMovement.company_id == current_user.company_id,
+            StockMovement.movement_type == "IN",
+            StockMovement.voucher_item_id.is_(None),
+            StockMovement.created_at >= start,
+            StockMovement.created_at < end
+        )
+        .order_by(
+            StockMovement.created_at.desc(),
+            StockMovement.id.desc()
+        )
+        .all()
+    )
+
+    return [_entry_row(m) for m in entries]
+
+
+@router.put(
+    "/entries/{entry_id}",
+    dependencies=[Depends(require_page_permission("products_in"))]
+)
+def update_stock_entry(
+    entry_id: int,
+    data: StockEntryUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    company_id = current_user.company_id
+    entry = _get_entry(db, company_id, entry_id)
+
+    _check_stock_after_change(
+        db, company_id, entry, data.quantity - entry.quantity
+    )
+
+    try:
+        entry.quantity = data.quantity
+        db.commit()
+        db.refresh(entry)
+
+        return _entry_row(entry)
+
+    except Exception as e:
+        db.rollback()
+
+        print("STOCK ENTRY UPDATE ERROR:", repr(e))
+
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Unexpected error while updating stock entry"
+        )
+
+
+@router.delete(
+    "/entries/{entry_id}",
+    dependencies=[Depends(require_page_permission("products_in"))]
+)
+def delete_stock_entry(
+    entry_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    company_id = current_user.company_id
+    entry = _get_entry(db, company_id, entry_id)
+
+    _check_stock_after_change(db, company_id, entry, -entry.quantity)
+
+    try:
+        db.delete(entry)
+        db.commit()
+
+        return {"id": entry_id, "deleted": True}
+
+    except Exception as e:
+        db.rollback()
+
+        print("STOCK ENTRY DELETE ERROR:", repr(e))
+
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Unexpected error while deleting stock entry"
         )

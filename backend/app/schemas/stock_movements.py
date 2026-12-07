@@ -11,6 +11,12 @@ class StockMovementCreate(BaseModel):
     unit_id: int | None = None
     movement_type: Literal["IN"]
     quantity: Decimal = Field(gt=0)
+    # Date and time chosen on the Entry page (backdated entries).
+    entry_at: datetime | None = None
+
+
+class StockEntryUpdate(BaseModel):
+    quantity: Decimal = Field(gt=0)
 
 
 class StockMovementResponse(BaseModel):
@@ -36,4 +42,4 @@ class StockAdjustmentCreate(BaseModel):
     def quantity_not_zero(cls, v: Decimal):
         if v == 0:
             raise ValueError("quantity must not be 0")
-        return v
+        return v

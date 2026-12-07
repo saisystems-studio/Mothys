@@ -5503,7 +5503,7 @@ import useToast from '../hooks/useToast'
 import useNow from '../hooks/useNow'
 import { getProducts } from '../services/productsService'
 import { getUnits } from '../services/unitsService'
-import { createStockEntry, createStockAdjustment } from '../services/stockService'
+import { createStockEntry, deleteStockEntry, getStockEntries, updateStockEntry } from '../services/stockService'
 import { getErrorMessage } from '../services/api'
 import { formatDate, formatQtyWithUnit, formatTime } from '../utils/format'
 import PdfActionsModal from '../components/PdfActionsModal'
@@ -5551,49 +5551,17 @@ const unitKey = (r) => String(r.unitId ?? r.unit)
 // Older saved rows have no batchId, so they fall back to product + same minute.
 const groupKeyOf = (r) => r.batchId ?? `${r.productId}|${String(r.at ?? '').slice(0, 16)}`
 
-// Local calendar day (YYYY-MM-DD) of a saved entry.
-const dayOf = (r) => {
-  const d = new Date(r?.at)
-  return Number.isNaN(d.getTime()) ? '' : toDateInput(d)
-}
-
-// Entries are kept in this browser (localStorage), so they survive refresh / closing the tab.
-// Every entry carries its own date, and the grid only shows the day picked at the top:
-// today starts empty each new day, and older days can still be opened from the date picker.
-const STORAGE_KEY = 'entry-added-list-v2'
-const OLD_SESSION_KEY = 'entry-added-list' // earlier version (sessionStorage) - migrated once
-const KEEP_DAYS = 90 // older saved days are dropped so storage never grows forever
-
-const loadSaved = () => {
-  let list = []
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY)
-    const parsed = raw ? JSON.parse(raw) : []
-    if (Array.isArray(parsed)) list = parsed
-  } catch {
-    /* ignore - start empty */
-  }
-
-  // One-time migration of rows saved by the earlier version.
-  try {
-    const oldRaw = sessionStorage.getItem(OLD_SESSION_KEY)
-    if (oldRaw) {
-      const old = JSON.parse(oldRaw)
-      if (Array.isArray(old)) {
-        const have = new Set(list.map((r) => r.id))
-        list = [...list, ...old.filter((r) => r && !have.has(r.id))]
-      }
-      sessionStorage.removeItem(OLD_SESSION_KEY)
-    }
-  } catch {
-    /* ignore */
-  }
-
-  const cutoff = new Date()
-  cutoff.setDate(cutoff.getDate() - KEEP_DAYS)
-  const cutoffStr = toDateInput(cutoff)
-  return list.filter((r) => r && dayOf(r) && dayOf(r) >= cutoffStr)
-}
+// Entries are saved on the server for the whole company, so every user
+// with Products In access sees the same list for the chosen date.
+// KGS and PCS added in one click are saved with the same time, so they share a row.
+const toRow = (e) => ({
+  id: e.id,
+  batchId: `${e.product_id}|${e.created_by}|${e.created_at}`,
+  productId: Number(e.product_id),
+  quantity: Number(e.quantity),
+  unitId: Number(e.unit_id),
+  at: e.created_at,
+})
 
 /*
  * ENTRY page — stock IN only.
@@ -5654,23 +5622,47 @@ export default function Entry() {
   const [qtyUnitId, setQtyUnitId] = useState('')
   const [addError, setAddError] = useState('')
   const [adding, setAdding] = useState(false)
-  const [added, setAdded] = useState(loadSaved) // raw entries of ALL saved days
+  // Entries of the chosen date, from the server. `key` says which date/reload they belong to.
+  const [list, setList] = useState({ key: '', rows: [], error: '' })
+  const [listTick, setListTick] = useState(0)
+  const reloadList = () => setListTick((t) => t + 1)
+  const listKey = `${entryDate}|${listTick}`
+  const listLoading = list.key !== listKey
+  const listError = listLoading ? '' : list.error
+  const savedEntries = list.rows
   const [editRow, setEditRow] = useState(null) // { group, values: { [unitKey]: text }, confirmDelete? }
   const [editError, setEditError] = useState('')
   const [editBusy, setEditBusy] = useState(false)
   const [printOpen, setPrintOpen] = useState(false)
   const productInputRef = useRef(null)
 
+  // Load the chosen date's entries (local midnight to next midnight).
   useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(added))
-    } catch {
-      /* storage unavailable — the grid still works for this visit */
+    let cancelled = false
+    const [y, m, d] = entryDate.split('-').map(Number)
+    const start = new Date(y, m - 1, d)
+    const end = new Date(y, m - 1, d + 1)
+
+    getStockEntries(start.toISOString(), end.toISOString())
+      .then((rows) => {
+        if (!cancelled) {
+          setList({ key: listKey, rows: Array.isArray(rows) ? rows.map(toRow) : [], error: '' })
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) setList((prev) => ({ key: listKey, rows: prev.rows, error: getErrorMessage(err) }))
+      })
+
+    return () => {
+      cancelled = true
     }
-  }, [added])
+  }, [entryDate, listKey])
 
   // Only the entries that belong to the chosen date are shown / printed / exported.
-  const visibleAdded = useMemo(() => added.filter((r) => dayOf(r) === entryDate), [added, entryDate])
+  const visibleAdded = useMemo(
+    () => savedEntries.map((r) => ({ ...r, unit: unitById[r.unitId]?.unit_name ?? '' })),
+    [savedEntries, unitById],
+  )
 
   const selectedProduct = useMemo(
     () => products.find((p) => String(p.id) === String(productId)),
@@ -5770,41 +5762,28 @@ export default function Entry() {
     setAdding(true)
 
     const pid = Number(productId)
-    const pname = productName[pid] ?? `#${pid}`
     const jobs = []
     if (kgsVal) jobs.push({ unit: kgsUnit, value: Number(kgsVal), clear: () => setKgs('') })
     if (qtyVal) jobs.push({ unit: selectedQtyUnit, value: Number(qtyVal), clear: () => setQty('') })
 
-    // Everything added in this one click shares a batch id and one time stamp,
+    // Everything added in this one click shares one time stamp,
     // so KGS + PCS land in the same row.
-    const batchId = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
     const stamp = buildStamp(pickedDate)
 
     const saved = []
     const failed = []
-    const rowsAdded = []
     // Sequential, so a failure on one unit never hides the other result.
     for (const job of jobs) {
       try {
         await createStockEntry(pid, job.value, Number(job.unit.id), stamp)
         job.clear()
         saved.push(formatQtyWithUnit(job.value, job.unit.unit_name))
-        rowsAdded.push({
-          id: `${batchId}-${job.unit.id}`,
-          batchId,
-          productId: pid,
-          productName: pname,
-          quantity: job.value,
-          unit: job.unit.unit_name,
-          unitId: Number(job.unit.id),
-          at: stamp,
-        })
       } catch (err) {
         failed.push(`${job.unit.unit_name}: ${getErrorMessage(err)}`)
       }
     }
 
-    if (rowsAdded.length) setAdded((prev) => [...rowsAdded, ...prev])
+    if (saved.length) reloadList()
     if (saved.length) toast.success(`Stock added: ${saved.join(' + ')}.`)
     if (failed.length) {
       const message = failed.join(' | ')
@@ -5847,9 +5826,11 @@ export default function Entry() {
         unit: r.unit,
         unitId: r.unitId,
         quantity: 0,
+        entries: [],
       }
 
       u.quantity = round3(u.quantity + Number(r.quantity))
+      u.entries.push({ id: r.id, quantity: Number(r.quantity) })
       g.units.set(k, u)
     })
 
@@ -5882,20 +5863,8 @@ export default function Entry() {
     })
   }
 
-  // Replace every raw row of one entry+unit with a single row holding the new total.
-  const applyTotal = (prev, gKey, key, newQty) => {
-    let kept = false
-
-    return prev.flatMap((r) => {
-      if (groupKeyOf(r) !== gKey || unitKey(r) !== key) return [r]
-      if (kept) return []
-      kept = true
-      return [{ ...r, quantity: newQty }]
-    })
-  }
-
-  // Change the quantity of any unit in a row. Stock is corrected by the difference,
-  // recorded on the entry's own date.
+  // Change the quantity of any unit in a row. The saved entry itself is changed,
+  // so stock and the list stay correct for every user.
   const saveEdit = async (e) => {
     e.preventDefault()
     if (editBusy || !editRow) return
@@ -5918,18 +5887,11 @@ export default function Entry() {
       .map((u) => {
         const newQty = Number(values[u.key].trim())
         const delta = round3(newQty - Number(u.quantity))
-        const unitId =
-          u.unitId ??
-          units.find((x) => String(x.unit_name).trim() === String(u.unit).trim())?.id
-
-        return { u, newQty, delta, unitId }
+        return { u, newQty, delta }
       })
       .filter((c) => c.delta !== 0)
 
     if (changes.length === 0) return setEditRow(null)
-
-    const missing = changes.find((c) => !c.unitId)
-    if (missing) return setEditError(`Unit not found for ${missing.u.unit}.`)
 
     setEditError('')
     setEditBusy(true)
@@ -5940,11 +5902,9 @@ export default function Entry() {
     // Sequential, so one failure never hides the other results.
     for (const c of changes) {
       try {
-        if (c.delta > 0) {
-          await createStockEntry(Number(group.productId), c.delta, Number(c.unitId), group.latestAt)
-        } else {
-          await createStockAdjustment(Number(group.productId), c.delta, Number(c.unitId), group.latestAt)
-        }
+        // Normally one saved entry per unit; if there are more, the largest takes the change.
+        const target = [...c.u.entries].sort((x, y) => y.quantity - x.quantity)[0]
+        await updateStockEntry(target.id, round3(target.quantity + c.delta))
 
         done.push(c)
       } catch (err) {
@@ -5953,12 +5913,7 @@ export default function Entry() {
     }
 
     if (done.length) {
-      setAdded((prev) =>
-        done.reduce(
-          (list, c) => applyTotal(list, group.key, c.u.key, c.newQty),
-          prev,
-        ),
-      )
+      reloadList()
 
       toast.success(
         `Updated: ${done.map((c) => formatQtyWithUnit(c.newQty, c.u.unit)).join(' / ')}.`,
@@ -5974,7 +5929,7 @@ export default function Entry() {
     setEditBusy(false)
   }
 
-  // Delete a whole row: take its quantity back out of stock, then remove it from the list.
+  // Delete a whole row: remove its saved entries (stock goes down by the same amount).
   const handleDelete = async () => {
     if (editBusy || !editRow) return
     const { group } = editRow
@@ -5987,17 +5942,8 @@ export default function Entry() {
 
     // Sequential, so one failure never hides the other results.
     for (const u of group.items) {
-      const unitId =
-        u.unitId ??
-        units.find((x) => String(x.unit_name).trim() === String(u.unit).trim())?.id
-
-      if (!unitId) {
-        failed.push(`${u.unit}: unit not found.`)
-        continue
-      }
-
       try {
-        await createStockAdjustment(Number(group.productId), -Number(u.quantity), Number(unitId), group.latestAt)
+        for (const entry of u.entries) await deleteStockEntry(entry.id)
         done.push(u)
       } catch (err) {
         failed.push(`${u.unit}: ${getErrorMessage(err)}`)
@@ -6005,11 +5951,7 @@ export default function Entry() {
     }
 
     if (done.length) {
-      setAdded((prev) =>
-        prev.filter(
-          (r) => !(groupKeyOf(r) === group.key && done.some((u) => u.key === unitKey(r))),
-        ),
-      )
+      reloadList()
 
       toast.success(
         `Deleted: ${done.map((u) => formatQtyWithUnit(u.quantity, u.unit)).join(' / ')}.`,
@@ -6551,15 +6493,15 @@ export default function Entry() {
             </table>
           </div>
           <TableState
-            loading={false}
-            error={null}
+            loading={listLoading && groups.length === 0}
+            error={listError}
             empty={groups.length === 0}
             emptyText={
               pickedDate
                 ? 'No entries were added on this date.'
                 : 'Nothing added today yet. Choose a product, enter a quantity and click “Add to List”.'
             }
-            onRetry={reload}
+            onRetry={reloadList}
           />
         </div>
       </div>

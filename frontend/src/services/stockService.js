@@ -57,3 +57,14 @@ export const createStockAdjustment = async (productId, quantity, unitId, entryAt
       entry_at: entryAt,
     })
   ).data
+
+// GET /stock/entries?start&end -> stock IN entries of the whole company in that time range
+export const getStockEntries = async (start, end) =>
+  (await api.get('/stock/entries', { params: { start, end } })).data
+
+// PUT /stock/entries/{id} { quantity } -> changes one saved entry
+export const updateStockEntry = async (id, quantity) =>
+  (await api.put(`/stock/entries/${id}`, { quantity })).data
+
+// DELETE /stock/entries/{id} -> removes one saved entry
+export const deleteStockEntry = async (id) => (await api.delete(`/stock/entries/${id}`)).data
