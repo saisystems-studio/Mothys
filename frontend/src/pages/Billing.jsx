@@ -3488,6 +3488,8 @@ function buildBillingRows({ entries, billed, stock, products, units }) {
   // Stock balance per product + unit (the server's figure is the limit).
   const pool = new Map()
   const stockName = {}
+  // Latest Products In date per product, from the server (works on every browser).
+  const lastEntryAt = {}
   stock.forEach((s) => {
     const productId = Number(s.product_id)
     const unitId = Number(s.unit_id ?? productById[productId]?.unit_id)
@@ -3495,6 +3497,9 @@ function buildBillingRows({ entries, billed, stock, products, units }) {
     const left = pool.get(key)?.left ?? 0
     pool.set(key, { productId, unitId, left: left + Number(s.remaining_stock) })
     stockName[productId] = s.product_name
+    if (s.last_entry_at && timeOf(s.last_entry_at) > timeOf(lastEntryAt[productId])) {
+      lastEntryAt[productId] = s.last_entry_at
+    }
   })
 
   // Entry rows, summed per unit inside one row only (as the Entry page does).
@@ -3565,7 +3570,7 @@ function buildBillingRows({ entries, billed, stock, products, units }) {
     other.get(productId).push([unitId, round3(left)])
   })
   other.forEach((quantities, productId) =>
-    addRow(`other:${productId}`, productId, null, null, quantities, false),
+    addRow(`other:${productId}`, productId, null, lastEntryAt[productId] ?? null, quantities, false),
   )
 
   return rows

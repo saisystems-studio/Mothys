@@ -1,4 +1,3 @@
-
 # from fastapi import APIRouter, Depends, HTTPException, status
 # from sqlalchemy.orm import Session
 # from sqlalchemy import case, func
@@ -512,6 +511,19 @@ def get_stock(
         0
     ).label("remaining_stock")
 
+    # Date of the latest stock IN entry (Products In), so Billing can show
+    # a date even when the entry was made on another browser/computer.
+    last_entry_at = func.max(
+        case(
+            (
+                (StockMovement.movement_type == "IN")
+                & (StockMovement.voucher_item_id.is_(None)),
+                StockMovement.created_at
+            ),
+            else_=None
+        )
+    ).label("last_entry_at")
+
     unit_expr = func.coalesce(
         StockMovement.unit_id,
         Product.unit_id
@@ -522,7 +534,8 @@ def get_stock(
             Product.id.label("product_id"),
             Product.product_name,
             unit_expr,
-            stock_quantity
+            stock_quantity,
+            last_entry_at
         )
         .outerjoin(
             StockMovement,
@@ -554,7 +567,11 @@ def get_stock(
             "product_id": row.product_id,
             "product_name": row.product_name,
             "unit_id": row.unit_id,
-            "remaining_stock": row.remaining_stock
+            "remaining_stock": row.remaining_stock,
+            "last_entry_at": (
+                row.last_entry_at.astimezone().isoformat()
+                if row.last_entry_at else None
+            )
         }
         for row in results
     ]
