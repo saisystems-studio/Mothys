@@ -1649,19 +1649,15 @@ def delete_voucher(
                 .all()
             )
 
-            # Deleting a bill must NOT add its quantity back to stock.
-            # Keep the stock OUT movements and only unlink them from the
-            # voucher items that are removed below.
+            # Deleting a bill gives its quantity back to stock:
+            # remove the stock OUT movements of these voucher items.
             (
                 db.query(StockMovement)
                 .filter(
                     StockMovement.company_id == company_id,
                     StockMovement.voucher_item_id.in_(item_ids)
                 )
-                .update(
-                    {StockMovement.voucher_item_id: None},
-                    synchronize_session=False
-                )
+                .delete(synchronize_session=False)
             )
 
             # Remove only this company's voucher items.

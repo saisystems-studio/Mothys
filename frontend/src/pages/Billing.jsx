@@ -3461,7 +3461,12 @@ const loadBilled = () => readStorage(BILLED_STORAGE_KEY, {})
 const saveBilled = (lines) => {
   const billed = loadBilled()
   lines.forEach((l) => {
-    if (l.fromEntry) billed[l.key] = round3((billed[l.key] ?? 0) + Number(l.quantity))
+    if (!l.fromEntry) return
+    // Based on what the row showed, so stock given back by a deleted/edited voucher is counted.
+    billed[l.key] =
+      l.entryQty != null
+        ? round3(l.entryQty - l.available + Number(l.quantity))
+        : round3((billed[l.key] ?? 0) + Number(l.quantity))
   })
   try {
     localStorage.setItem(BILLED_STORAGE_KEY, JSON.stringify(billed))
@@ -3532,7 +3537,7 @@ function buildBillingRows({ entries, billed, stock, products, units }) {
       createdAt,
       lines: quantities
         .sort(([a], [b]) => rank(a) - rank(b))
-        .map(([unitId, available]) => ({
+        .map(([unitId, available, entryQty]) => ({
           key: `${key}:${unitId}`,
           fromEntry,
           productId,
@@ -3540,27 +3545,48 @@ function buildBillingRows({ entries, billed, stock, products, units }) {
           name,
           unit: unitName[unitId] ?? '',
           available,
+          entryQty,
         })),
     })
   }
 
   // Newest first. Each row shows its own quantity minus what was billed from it.
   // If the stock is lower still (billed earlier / on another computer), the oldest rows drop first.
-  ;[...groups.values()]
-    .sort((a, b) => timeOf(b.at) - timeOf(a.at))
-    .forEach((g) => {
-      const quantities = []
-      g.units.forEach((quantity, unitId) => {
-        const balance = pool.get(`${g.productId}:${unitId}`)
-        const own = quantity - (billed[`${g.key}:${unitId}`] ?? 0)
-        const available = round3(Math.max(0, Math.min(own, balance?.left ?? 0)))
-        if (available > 0) {
-          balance.left = round3(balance.left - available)
-          quantities.push([unitId, available])
-        }
-      })
-      addRow(g.key, g.productId, g.productName, g.at, quantities, true)
+  const sortedGroups = [...groups.values()].sort((a, b) => timeOf(b.at) - timeOf(a.at))
+  const shown = new Map() // `${groupKey}:${unitId}` -> quantity shown on that entry row
+  sortedGroups.forEach((g) => {
+    g.units.forEach((quantity, unitId) => {
+      const balance = pool.get(`${g.productId}:${unitId}`)
+      const own = quantity - (billed[`${g.key}:${unitId}`] ?? 0)
+      const available = round3(Math.max(0, Math.min(own, balance?.left ?? 0)))
+      if (available > 0) balance.left = round3(balance.left - available)
+      shown.set(`${g.key}:${unitId}`, available)
     })
+  })
+
+  // Stock that came back because a voucher was deleted or edited goes back
+  // to the entry rows it was billed from (newest first), up to each entry's quantity.
+  sortedGroups.forEach((g) => {
+    g.units.forEach((quantity, unitId) => {
+      const balance = pool.get(`${g.productId}:${unitId}`)
+      const lineKey = `${g.key}:${unitId}`
+      const current = shown.get(lineKey)
+      const giveBack = round3(Math.max(0, Math.min(quantity - current, balance?.left ?? 0)))
+      if (giveBack > 0) {
+        balance.left = round3(balance.left - giveBack)
+        shown.set(lineKey, round3(current + giveBack))
+      }
+    })
+  })
+
+  sortedGroups.forEach((g) => {
+    const quantities = []
+    g.units.forEach((quantity, unitId) => {
+      const available = shown.get(`${g.key}:${unitId}`)
+      if (available > 0) quantities.push([unitId, available, quantity])
+    })
+    addRow(g.key, g.productId, g.productName, g.at, quantities, true)
+  })
 
   // Stock with no saved entry in this browser is still shown (date "-"), so nothing is hidden.
   const other = new Map()
